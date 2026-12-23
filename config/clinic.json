@@ -1,0 +1,53 @@
+{
+  "name": "Riverside Family Clinic",
+  "timezone": "Asia/Kolkata",
+  "address": "12 Lakeview Road, Indiranagar, Bengaluru 560038 (next to the Metro station, 2nd floor)",
+  "phone": "+91 80 4567 1234",
+  "emergencyNumber": "112",
+  "website": "https://riversideclinic.example",
+  "hours": {
+    "mon": "09:00-13:00,16:00-20:00",
+    "tue": "09:00-13:00,16:00-20:00",
+    "wed": "09:00-13:00,16:00-20:00",
+    "thu": "09:00-13:00,16:00-20:00",
+    "fri": "09:00-13:00,16:00-20:00",
+    "sat": "09:00-14:00",
+    "sun": "closed"
+  },
+  "services": [
+    "General physician consultation",
+    "Paediatrics",
+    "Dermatology",
+    "Physiotherapy",
+    "Vaccinations (children and adults)",
+    "Blood tests and basic lab work (sample collection 8:00-11:00)",
+    "ECG",
+    "Health check-up packages"
+  ],
+  "clinicians": [
+    { "name": "Dr. Meera Rao", "specialty": "General physician", "days": ["mon", "tue", "wed", "thu", "fri", "sat"] },
+    { "name": "Dr. Arjun Shetty", "specialty": "Paediatrician", "days": ["mon", "wed", "fri"], "notes": "Evening slots only (16:00-20:00)." },
+    { "name": "Dr. Nisha Kulkarni", "specialty": "Dermatologist", "days": ["tue", "thu", "sat"] },
+    { "name": "Rahul Menon", "specialty": "Physiotherapist", "days": ["mon", "tue", "wed", "thu", "fri"] }
+  ],
+  "bookingPolicy": "Appointments are requested over WhatsApp or phone and confirmed by the front desk, usually within an hour during opening hours. Walk-ins are accepted but booked patients are seen first. Please arrive 10 minutes early for a first visit. Cancellations are free with 2 hours notice.",
+  "fees": "General consultation ₹600, specialist consultation ₹900, follow-up within 7 days ₹300. Lab tests are charged separately and quoted at the desk.",
+  "insurance": "We do not do cashless insurance. We provide itemised receipts and prescriptions that can be submitted for reimbursement.",
+  "preparation": {
+    "Blood tests": "Fast for 10-12 hours (water is fine). Come between 8:00 and 11:00. Bring any previous reports.",
+    "First visit": "Bring a photo ID, your current medicines, and any recent reports.",
+    "Child vaccination": "Bring the child's vaccination card.",
+    "Physiotherapy": "Wear loose, comfortable clothing."
+  },
+  "faqs": [
+    { "q": "Is there parking?", "a": "Limited two-wheeler parking in the building. Car parking is available at the Metro station paid lot, a 2 minute walk." },
+    { "q": "Do you do home sample collection?", "a": "Yes, within 5 km, between 7:00 and 10:00, for an extra ₹150. Request it like an appointment." },
+    { "q": "Can I get a medical certificate?", "a": "Only after a consultation with a doctor at the clinic." },
+    { "q": "Do you offer video consultations?", "a": "Follow-ups with Dr. Rao can be done by video. First visits are in person." }
+  ],
+  "languages": ["English", "Hindi", "Kannada"],
+  "unsupportedMediaReply": "I can only read text messages here. Could you type your question?",
+  "emergencyReply": "If this is an emergency please call 112 now or go to the nearest emergency department. I have alerted our team as well.",
+  "fallbackReply": "Sorry, I couldn't process that just now. A team member will get back to you here shortly.",
+  "humanHandoffClosing": "I've passed this to our team and someone will reply here soon."
+}
