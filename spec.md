@@ -150,6 +150,38 @@ with `additionalProperties: false`.
 or any 5xx `APIError`, the agent MUST retry once after 2 s; on persistent
 failure it MUST reply with `fallbackReply` and MUST NOT crash the process.
 
+### 3.3b Alternative LLM providers
+
+**REQ-LLM-010** `LLM_PROVIDER` selects the backend: `anthropic` (default, the
+behaviour above is unchanged) or `openai-compatible`. In the latter mode
+`LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` are required and boot MUST fail
+listing whichever is missing; `LLM_BASE_URL` MUST be a valid URL. The Anthropic
+SDK client MUST NOT be constructed in this mode.
+
+**REQ-LLM-011** The OpenAI-compatible provider MUST translate the agent's request
+into the chat-completions wire format: system text blocks joined into one
+`system` message; `tool_use` blocks into assistant `tool_calls`; `tool_result`
+blocks into `role: "tool"` messages carrying `tool_call_id`; custom tools into
+`tools: [{ type: "function", function: { name, description, parameters } }]`;
+`tool_choice` `auto`/`none` passed through. It MUST drop `betas`, `fallbacks`,
+`output_config`, `cache_control`, `strict` and thinking blocks, set
+`temperature` 0.3 and `max_tokens`, and request a non-streaming response.
+
+**REQ-LLM-012** The response MUST be translated back to a `BetaMessage`: text
+and `tool_use` blocks; `stop_reason` `tool_use` when tool calls are present,
+`max_tokens` when `finish_reason` is `length`, else `end_turn`; usage from
+`prompt_tokens`/`completion_tokens` with cache counters 0. Tool-call argument
+JSON MUST be parsed defensively (invalid JSON -> empty object, warning logged).
+
+**REQ-LLM-013** The provider MUST retry once on HTTP 429, 5xx or a network
+error, waiting `Retry-After` (seconds or HTTP date, capped at 30 s) or 2 s,
+and otherwise throw an error carrying the HTTP status so the agent's existing
+fallback path (REQ-LLM-007) produces `fallbackReply`.
+
+**REQ-LLM-014** When `LLM_BASE_URL` points at OpenRouter the request MUST
+include `provider: { data_collection: "deny" }` so prompts never route to
+providers that may train on them.
+
 ---
 
 ## 4. Conversation behaviour
@@ -381,10 +413,15 @@ CREATE INDEX IF NOT EXISTS idx_messages_wa ON messages(wa_id, id);
 |---|---|---|---|
 | `WHATSAPP_ACCESS_TOKEN` | yes | | Meta access token (temporary for tests, System User for prod) |
 | `WHATSAPP_PHONE_NUMBER_ID` | yes | | From Meta app dashboard |
+| `WHATSAPP_BUSINESS_ACCOUNT_ID` | no | | WABA id from the dashboard; used to verify the app is subscribed to the WABA |
 | `WHATSAPP_VERIFY_TOKEN` | yes | | Any secret string you choose |
 | `META_APP_SECRET` | yes | | App Settings > Basic |
 | `ANTHROPIC_API_KEY` | yes* | | *or an `ant auth login` profile |
 | `ANTHROPIC_MODEL` | no | `claude-opus-5-5` | |
+| `LLM_PROVIDER` | no | `anthropic` | `anthropic` or `openai-compatible` |
+| `LLM_BASE_URL` | if openai-compatible | | e.g. `https://api.groq.com/openai/v1` |
+| `LLM_API_KEY` | if openai-compatible | | |
+| `LLM_MODEL` | if openai-compatible | | e.g. `openai/gpt-oss-120b` |
 | `AGENT_EFFORT` | no | `low` | low/medium/high |
 | `AGENT_MAX_TOKENS` | no | `600` | |
 | `AGENT_MAX_TOOL_ITERATIONS` | no | `4` | |
@@ -464,6 +501,7 @@ log outbound messages instead of calling Meta.
 | Test | Covers |
 |---|---|
 | `verify.test.ts` handshake ok / bad token | REQ-WH-001 |
+| `openai-compatible.test.ts` request/response mapping, retry, agent loop via provider, config | REQ-LLM-010..014 |
 | `verify.test.ts` signature valid / invalid / missing | REQ-WH-002 |
 | `parse.test.ts` text, image, status, foreign phone id | REQ-WH-004..007 |
 | `client.test.ts` send body, retry on 429, truncate at 4096 | REQ-OUT-002..005 |

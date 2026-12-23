@@ -5,10 +5,15 @@ import { readFileSync } from "node:fs";
 export interface Env {
   whatsappAccessToken: string;
   whatsappPhoneNumberId: string;
+  whatsappBusinessAccountId: string | undefined;
   whatsappVerifyToken: string;
   metaAppSecret: string;
   graphApiVersion: string;
   anthropicModel: string;
+  llmProvider: "anthropic" | "openai-compatible";
+  llmBaseUrl: string;
+  llmApiKey: string;
+  llmModel: string;
   agentEffort: "low" | "medium" | "high";
   agentMaxTokens: number;
   agentMaxToolIterations: number;
@@ -56,6 +61,19 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env, opts: { require
       throw new Error(`Missing required environment variables: ${missing.join(", ")}. See .env.example.`);
     }
   }
+  const llmProvider = (source.LLM_PROVIDER || "anthropic") as Env["llmProvider"];
+  if (!["anthropic", "openai-compatible"].includes(llmProvider)) {
+    throw new Error(`LLM_PROVIDER must be anthropic or openai-compatible (got "${llmProvider}")`);
+  }
+  if (llmProvider === "openai-compatible") {
+    const missingLlm = ["LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"].filter((k) => !source[k]);
+    if (missingLlm.length) throw new Error(`LLM_PROVIDER=openai-compatible requires: ${missingLlm.join(", ")}. See .env.example.`);
+    try {
+      new URL(source.LLM_BASE_URL!);
+    } catch {
+      throw new Error(`LLM_BASE_URL is not a valid URL: "${source.LLM_BASE_URL}"`);
+    }
+  }
   const effort = (source.AGENT_EFFORT ?? "low") as Env["agentEffort"];
   if (!["low", "medium", "high"].includes(effort)) {
     throw new Error(`AGENT_EFFORT must be low, medium or high (got "${effort}")`);
@@ -63,10 +81,15 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env, opts: { require
   return {
     whatsappAccessToken: source.WHATSAPP_ACCESS_TOKEN ?? "",
     whatsappPhoneNumberId: source.WHATSAPP_PHONE_NUMBER_ID ?? "",
+    whatsappBusinessAccountId: source.WHATSAPP_BUSINESS_ACCOUNT_ID || undefined,
     whatsappVerifyToken: source.WHATSAPP_VERIFY_TOKEN ?? "",
     metaAppSecret: source.META_APP_SECRET ?? "",
     graphApiVersion: source.GRAPH_API_VERSION || "v27.0",
     anthropicModel: source.ANTHROPIC_MODEL || "claude-opus-5-5",
+    llmProvider,
+    llmBaseUrl: source.LLM_BASE_URL ?? "",
+    llmApiKey: source.LLM_API_KEY ?? "",
+    llmModel: source.LLM_MODEL ?? "",
     agentEffort: effort,
     agentMaxTokens: num(source.AGENT_MAX_TOKENS, 600),
     agentMaxToolIterations: num(source.AGENT_MAX_TOOL_ITERATIONS, 4),

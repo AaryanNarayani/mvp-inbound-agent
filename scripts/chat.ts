@@ -3,13 +3,13 @@
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
-import Anthropic from "@anthropic-ai/sdk";
 import { loadEnv, loadClinicProfile } from "../src/config.ts";
 import { setLogLevel } from "../src/logger.ts";
 import { Store } from "../src/conversation/store.ts";
 import { DryRunClient } from "../src/whatsapp/client.ts";
 import { createNotifier } from "../src/notify.ts";
-import { Agent, createAnthropicCreateMessage } from "../src/agent/agent.ts";
+import { Agent } from "../src/agent/agent.ts";
+import { activeModel, createProviderCreateMessage, providerLabel } from "../src/agent/providers/index.ts";
 import { Pipeline } from "../src/pipeline.ts";
 import type { InboundMessage } from "../src/whatsapp/types.ts";
 
@@ -22,12 +22,12 @@ const store = new Store(":memory:");
 const whatsapp = new DryRunClient();
 const notifier = createNotifier({ staffNumbers: [], whatsapp });
 const agent = new Agent({
-  createMessage: createAnthropicCreateMessage(new Anthropic()),
+  createMessage: createProviderCreateMessage(env),
   profile,
   store,
   notifier,
   options: {
-    model: env.anthropicModel,
+    model: activeModel(env),
     effort: env.agentEffort,
     maxTokens: env.agentMaxTokens,
     maxToolIterations: env.agentMaxToolIterations,
@@ -52,12 +52,39 @@ function msg(text: string): InboundMessage {
   return { wamid: `wamid.chat.${++n}`, from: WA_ID, profileName: NAME, phoneNumberId: "local", timestamp: Math.floor(Date.now() / 1000), kind: "text", text, rawType: "text" };
 }
 
-console.log(`Chatting with ${profile.name} as ${NAME} (${WA_ID}). Model ${env.anthropicModel}, effort ${env.agentEffort}.`);
+console.log(`Chatting with ${profile.name} as ${NAME} (${WA_ID}). Provider ${providerLabel(env)}, model ${activeModel(env)}, effort ${env.agentEffort}.`);
 console.log(`Commands: /burst a | b | c  (send several messages at once), /mode, /resume, /quit\n`);
 
-const rl = createInterface({ input: stdin, output: stdout });
+// Interactive: readline prompt. Piped stdin (tests, scripts): read every line up front so
+// nothing is lost when EOF arrives while a turn is still running.
+const scripted = !stdin.isTTY;
+const rl = scripted ? null : createInterface({ input: stdin, output: stdout });
+const queued: string[] = scripted ? (await readAll(stdin)).split("\n") : [];
+
+async function readAll(stream: NodeJS.ReadableStream): Promise<string> {
+  let data = "";
+  for await (const chunk of stream) data += chunk;
+  return data;
+}
+
+async function nextLine(): Promise<string | null> {
+  if (scripted) {
+    const line = queued.shift();
+    if (line === undefined) return null;
+    console.log(`you> ${line}`);
+    return line;
+  }
+  try {
+    return await rl!.question("you> ");
+  } catch {
+    return null;
+  }
+}
+
 for (;;) {
-  const line = (await rl.question("you> ")).trim();
+  const raw = await nextLine();
+  if (raw === null) break;
+  const line = raw.trim();
   if (!line) continue;
   if (line === "/quit" || line === "/exit") break;
   if (line === "/mode") {
@@ -82,5 +109,5 @@ for (;;) {
   if (replies.length === 0) console.log(`(no reply, ${store.getConversation(WA_ID)?.mode} mode)  [${Date.now() - t0} ms]`);
   for (const r of replies) console.log(`\nclinic> ${r.body}\n        [${Date.now() - t0} ms]\n`);
 }
-rl.close();
+rl?.close();
 store.close();

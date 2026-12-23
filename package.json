@@ -15,7 +15,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.ts\"",
     "chat": "node --disable-warning=ExperimentalWarning scripts/chat.ts",
-    "simulate": "node --disable-warning=ExperimentalWarning scripts/simulate-webhook.ts"
+    "simulate": "node --disable-warning=ExperimentalWarning scripts/simulate-webhook.ts",
+    "seed": "./seed.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0"

@@ -151,6 +151,7 @@ WhatsApp user ──> Meta Cloud API ──POST /webhook──> node:http server
 | Server-side refusal fallbacks on | A refused turn should still produce a polite "let me get a colleague" rather than silence |
 | Human mode is sticky | Nothing worse than a bot talking over a nurse; resume is explicit |
 | Clinic facts only from `clinic.json` | Hallucinated opening hours are a real-world harm; the prompt forbids inventing facts |
+| Pluggable `LLM_PROVIDER` with an OpenAI-compatible adapter | Lets the same agent run on free tiers (Groq, OpenRouter, NVIDIA NIM, Cloudflare) by translating the request shape; Anthropic stays the default and untouched |
 
 ## 6. Risks and mitigations
 

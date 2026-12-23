@@ -156,7 +156,7 @@ async function requestHumanHandoff(input: Record<string, unknown>, ctx: ToolCont
   return {
     content: JSON.stringify({
       ok: true,
-      message: "Handed off. Give the patient a one-line closing reply saying the team will continue here, then stop.",
+      message: "Handed off. Reply with one short line that says what you are passing to the team and that someone will reply here shortly, then stop.",
     }),
   };
 }

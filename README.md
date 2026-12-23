@@ -36,7 +36,30 @@ clinic:  Yes, Dr. Nisha Kulkarni, our dermatologist, is in on Tuesday,
 
 ## Quick start
 
-### 1. Install
+### 0. Clone and seed
+
+```bash
+git clone <this-repo-url> inbound_agent
+cd inbound_agent
+./seed.sh            # or: npm run seed
+```
+
+`seed.sh` checks for Node 24+, creates `data/`, copies `.env.example` to
+`.env` if you have none, installs dependencies, and fills the SQLite database
+with fake patients: a routine booking, a billing complaint in human mode, a
+flagged emergency, a photo-then-booking exchange, a staff number, and three
+appointment requests. It is safe to re-run; `./seed.sh --reset` wipes the
+database and seeds it again.
+
+Then:
+
+```bash
+# fill in .env: ANTHROPIC_API_KEY first, WhatsApp values when you have them
+npm test
+npm run chat
+```
+
+### 1. Install (manual alternative)
 
 ```bash
 npm install
@@ -64,10 +87,12 @@ To use your own business number instead of the test number, add it under
 **WhatsApp > Phone numbers**, verify it, and use its Phone number ID. Nothing
 else changes.
 
-### 3. Anthropic key
+### 3. LLM key
 
-Put `ANTHROPIC_API_KEY` in `.env` (or run `ant auth login` if you use the
-Anthropic CLI; the SDK picks up the profile automatically).
+Default is Anthropic: put `ANTHROPIC_API_KEY` in `.env` (or run
+`ant auth login` if you use the Anthropic CLI; the SDK picks up the profile
+automatically). No budget? See [Using a free LLM provider](#using-a-free-llm-provider)
+below; Groq's free tier works with four env lines.
 
 ### 4. Try the receptionist in your terminal first
 
@@ -176,6 +201,81 @@ member has not messaged the clinic number that day. Two practical options:
   configured fallback reply plus a human handoff. Set `AGENT_FALLBACKS=off` to
   disable.
 
+## Using a free LLM provider
+
+Anthropic is the default, but the agent can run on any OpenAI-compatible
+chat-completions endpoint. Set four variables:
+
+```
+LLM_PROVIDER=openai-compatible
+LLM_BASE_URL=https://api.groq.com/openai/v1
+LLM_API_KEY=gsk_...
+LLM_MODEL=openai/gpt-oss-120b
+```
+
+Free, no-credit-card options that were working on 2026-12-23 (limits change
+often; check the provider console):
+
+| Provider | Model | Free limits | Notes |
+|---|---|---|---|
+| Groq (recommended) | `openai/gpt-oss-120b` | 10 req/min, 100 req/day | Does not train on or retain your data. Key at console.groq.com/keys |
+| OpenRouter | `nvidia/nemotron-3-ultra-550b-a55b:free` | 20 req/min, 50 req/day (1000/day after a one-time $10 top-up) | Base URL `https://openrouter.ai/api/v1`. The agent automatically sends `provider.data_collection: deny` so prompts never go to upstreams that train on them |
+| NVIDIA NIM | `openai/gpt-oss-120b` | per-account rate limit, prototyping only | Base URL `https://integrate.api.nvidia.com/v1`. Trial terms, not for production |
+| Cloudflare Workers AI | `@cf/openai/gpt-oss-120b` | 10,000 neurons/day (~190 requests) | Base URL `https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1` |
+
+A patient turn that uses a tool costs two requests, so 100 requests/day is
+roughly 40 to 50 patient conversations. `npm run chat` works with any provider.
+
+**Data-use caveat for clinics.** Patient messages are health data. Only use a
+provider whose terms say it does not train on or retain API inputs. Groq and
+paid Anthropic do; Google's Gemini free tier explicitly uses prompts to improve
+products and allows human review, and some OpenRouter free upstreams train on
+prompts unless the deny flag is set. When in doubt, use a paid tier.
+
+What is dropped on these providers: prompt caching, server-side refusal
+fallbacks, and the `effort` setting. The formatter, tools, coalescing and
+handoff logic are unchanged. Conversations started on one provider keep
+working if you switch, but tool-call ids from the old provider stay in the
+stored history.
+
+## Troubleshooting
+
+**Replies are sent but never arrive, and the status webhook says `failed` with
+error 131031 "Business Account locked".** The send API still returns a message
+id, so the only evidence is the status callback (the server logs it at warn
+level as "outbound message failed"). This is a lock on the Meta business
+portfolio, not on your code, and it is common on brand-new portfolios. Check
+the health report:
+
+```bash
+curl -s "https://graph.facebook.com/v27.0/<WABA_ID>?fields=health_status" \
+  -H "Authorization: Bearer $WHATSAPP_ACCESS_TOKEN"
+```
+
+Then, in Meta Business Suite for the portfolio:
+1. **Business info**: fill Legal business name, Address with country, and
+   Website. Meta's integrity checks do not run until all three exist.
+2. Confirm the portfolio contact email if it shows "Pending confirmation".
+3. **Authorisations and verifications**: complete business verification. For a
+   new portfolio this is what actually lifts the lock; it can take hours to
+   days.
+4. **Billing and payments**: a payment method clears error 141006, which blocks
+   business-initiated (template) conversations but not replies inside the
+   24-hour window.
+
+**Inbound webhooks never arrive.** Make sure the app is subscribed to the WABA,
+which the dashboard does not always do for you:
+
+```bash
+curl -s -X POST "https://graph.facebook.com/v27.0/<WABA_ID>/subscribed_apps" \
+  -H "Authorization: Bearer $WHATSAPP_ACCESS_TOKEN"
+```
+
+**Webhook verification fails.** The verify token in the Meta dialog must equal
+`WHATSAPP_VERIFY_TOKEN` exactly, and the callback URL must be reachable over
+HTTPS from the public internet (check `http://127.0.0.1:4040` when using
+ngrok to see what Meta actually requested).
+
 ## Project layout
 
 ```
@@ -188,15 +288,17 @@ src/
   whatsapp/                payload types, parser, signature check, Graph API client
   conversation/            SQLite store, burst coalescer
   agent/                   system prompt, tools, Claude loop, WhatsApp formatting
+  agent/providers/         LLM provider factory; OpenAI-compatible adapter for free tiers
 config/clinic.json         the only place clinic facts live
 scripts/chat.ts            terminal REPL against the real agent
 scripts/simulate-webhook.ts signed fake webhook poster
+scripts/seed.ts + seed.sh  fake local data (idempotent, --reset)
 test/                      node:test suites, one per module, mapped to spec REQ ids
 ```
 
 ## Tests
 
 ```bash
-npm test          # 53 tests, no network, in-memory SQLite
+npm test          # 61 tests, no network, in-memory SQLite
 npm run typecheck
 ```

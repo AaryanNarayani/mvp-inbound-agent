@@ -1,11 +1,11 @@
 import { existsSync } from "node:fs";
-import Anthropic from "@anthropic-ai/sdk";
 import { loadEnv, loadClinicProfile } from "./config.ts";
 import { log, setLogLevel } from "./logger.ts";
 import { Store } from "./conversation/store.ts";
 import { CloudApiClient, DryRunClient, type WhatsAppClient } from "./whatsapp/client.ts";
 import { createNotifier } from "./notify.ts";
-import { Agent, createAnthropicCreateMessage } from "./agent/agent.ts";
+import { Agent } from "./agent/agent.ts";
+import { activeModel, createProviderCreateMessage, providerLabel } from "./agent/providers/index.ts";
 import { Pipeline } from "./pipeline.ts";
 import { createWebhookServer } from "./server.ts";
 
@@ -22,12 +22,12 @@ const whatsapp: WhatsAppClient = env.dryRun
 const notifier = createNotifier({ staffNumbers: env.staffWhatsappNumbers, webhookUrl: env.staffNotifyWebhookUrl, whatsapp });
 
 const agent = new Agent({
-  createMessage: createAnthropicCreateMessage(new Anthropic()),
+  createMessage: createProviderCreateMessage(env),
   profile,
   store,
   notifier,
   options: {
-    model: env.anthropicModel,
+    model: activeModel(env),
     effort: env.agentEffort,
     maxTokens: env.agentMaxTokens,
     maxToolIterations: env.agentMaxToolIterations,
@@ -61,7 +61,8 @@ server.listen(env.port, () => {
   log.info("inbound agent listening", {
     port: env.port,
     clinic: profile.name,
-    model: env.anthropicModel,
+    model: activeModel(env),
+    provider: providerLabel(env),
     effort: env.agentEffort,
     dryRun: env.dryRun,
     coalesceMs: env.messageCoalesceMs,
