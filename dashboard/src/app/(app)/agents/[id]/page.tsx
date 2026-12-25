@@ -43,6 +43,7 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
 
   return (
     <div className="flex flex-col gap-4">
+      <div className={cn("flex flex-col gap-4", selected && "hidden md:flex")}>
       <PageHeader
         title={status.agent.name}
         description={
@@ -55,7 +56,7 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
             {h ? (
               <>
                 <span aria-hidden className="hidden sm:inline">·</span>
-                <span className="truncate">
+                <span className="hidden truncate sm:inline">
                   {h.model} · {h.provider.replace(/\s*\(.*\)$/, "")}
                 </span>
               </>
@@ -71,9 +72,10 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
           ))}
         </div>
       ) : null}
+      </div>
 
       <Tabs defaultValue={sp.tab === "requests" ? "requests" : "chats"}>
-        <TabsList>
+        <TabsList className={cn(selected && "hidden md:inline-flex")}>
           <TabsTrigger value="chats">Conversations</TabsTrigger>
           <TabsTrigger value="requests">
             Requests
@@ -82,9 +84,9 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
         </TabsList>
 
         <TabsContent value="chats" className="mt-4">
-          <div className="grid min-h-[62dvh] gap-4 md:grid-cols-[20rem_1fr] md:gap-0 md:overflow-hidden md:rounded-lg md:border md:bg-card">
-            <aside className={cn("flex flex-col md:border-r", selected && "hidden md:flex")}>
-              <form className="flex flex-col gap-2 p-3 md:border-b" action={base}>
+          <div className="grid min-h-[62dvh] min-w-0 gap-4 md:grid-cols-[20rem_1fr] md:gap-0 md:overflow-hidden md:rounded-lg md:border md:bg-card">
+            <aside className={cn("flex min-w-0 flex-col md:border-r", selected && "hidden md:flex")}>
+              <form className="sticky top-12 z-10 -mx-4 flex flex-col gap-2 bg-background/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-b md:bg-transparent md:p-3 md:backdrop-blur-none" action={base}>
                 <Label htmlFor="q" className="sr-only">
                   Search by name or number
                 </Label>
@@ -117,10 +119,16 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
                 <ConversationList items={conversations} selectedWaId={selected?.conversation.waId} hrefFor={(waId) => qs({ wa: waId })} />
               )}
             </aside>
-            <section className={cn("flex min-h-[62dvh] flex-col rounded-lg border bg-card md:rounded-none md:border-0", !selected && "hidden md:flex")}>
+            <section
+              className={cn(
+                "flex min-h-[62dvh] min-w-0 flex-col bg-card md:rounded-none md:border-0",
+                selected ? "fixed inset-x-0 top-12 z-10 min-h-0 md:static md:z-auto md:min-h-[62dvh]" : "hidden rounded-lg border md:flex",
+              )}
+              style={selected ? { bottom: "calc(3.5rem + env(safe-area-inset-bottom))" } : undefined}
+            >
               {selected ? (
                 <>
-                  <Link href={qs({ wa: undefined })} className="flex items-center gap-1 px-4 pt-3 text-sm text-muted-foreground md:hidden">
+                  <Link href={qs({ wa: undefined })} className="flex h-10 shrink-0 items-center gap-1 border-b px-3 text-sm text-muted-foreground md:hidden">
                     <ArrowLeft className="size-4" aria-hidden /> All conversations
                   </Link>
                   <Thread agentId={id} conversation={selected.conversation} messages={selected.messages} />

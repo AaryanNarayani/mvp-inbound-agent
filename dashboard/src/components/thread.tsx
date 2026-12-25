@@ -93,7 +93,7 @@ export function Thread({ agentId, conversation, messages }: { agentId: string; c
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b px-3 py-2 sm:px-4 sm:py-3">
         <div className="flex min-w-0 items-center gap-3">
           <Avatar name={conversation.profileName} tone={conversation.emergency ? "destructive" : conversation.mode === "human" ? "warning" : "default"} />
           <div className="min-w-0">
@@ -105,7 +105,8 @@ export function Thread({ agentId, conversation, messages }: { agentId: string; c
           <ModeBadge mode={conversation.mode} emergency={conversation.emergency} className="hidden sm:inline-flex" />
           <Button size="sm" variant="outline" onClick={toggleMode} disabled={modePending} aria-busy={modePending}>
             {conversation.mode === "human" ? <Play aria-hidden /> : <Pause aria-hidden />}
-            {conversation.mode === "human" ? "Resume bot" : "Pause bot"}
+            <span className="hidden sm:inline">{conversation.mode === "human" ? "Resume bot" : "Pause bot"}</span>
+            <span className="sm:hidden">{conversation.mode === "human" ? "Resume" : "Pause"}</span>
           </Button>
         </div>
       </div>
@@ -118,7 +119,7 @@ export function Thread({ agentId, conversation, messages }: { agentId: string; c
         </p>
       ) : null}
 
-      <ol ref={scroller} className="flex flex-1 flex-col gap-1 overflow-y-auto px-4 py-4" aria-label="Messages">
+      <ol ref={scroller} className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-3 sm:px-4 sm:py-4" aria-label="Messages">
         {messages.length === 0 ? <li className="text-sm text-muted-foreground">No messages yet.</li> : null}
         {rows.map((row) => {
           if (row.type === "day") {
@@ -169,7 +170,7 @@ export function Thread({ agentId, conversation, messages }: { agentId: string; c
       </ol>
 
       <form
-        className="flex flex-col gap-2 border-t px-4 py-3"
+        className="flex shrink-0 flex-col gap-2 border-t px-3 py-2 sm:px-4 sm:py-3"
         onSubmit={(e) => {
           e.preventDefault();
           send();
@@ -212,7 +213,7 @@ export function Thread({ agentId, conversation, messages }: { agentId: string; c
             {replyError}
           </p>
         ) : (
-          <p id="reply-hint" className="text-xs text-muted-foreground">
+          <p id="reply-hint" className="hidden text-xs text-muted-foreground sm:block">
             {windowOpen ? (
               <>
                 <kbd className="rounded border bg-muted px-1 font-mono text-[10px]">⌘</kbd>/<kbd className="rounded border bg-muted px-1 font-mono text-[10px]">Ctrl</kbd> + <kbd className="rounded border bg-muted px-1 font-mono text-[10px]">Enter</kbd> to send
