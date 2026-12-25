@@ -1,165 +1,90 @@
-# Plan: 24/7 Inbound WhatsApp Receptionist Agent
+# Plan: Clinic WhatsApp Fleet (agent + dashboard)
 
-> Companion document: `spec.md` holds the normative requirements (what the system
-> MUST do). This file is the build plan (how and in what order we get there).
+> Root plan. Sub-project plans live in `wa_agent/plan.md` and `dashboard/plan.md`
+> and must stay consistent with the phases below. The root `spec.md` holds the
+> system contract (`SYS-xxx`).
 
-## 1. Goal
+## 1. Product
 
-A WhatsApp number for a clinic that answers patient messages around the clock the
-way a good front-desk receptionist would: short, warm, accurate, one reply per
-patient message, never a wall of text, never spam. It handles the routine 80%
-(hours, location, services, booking requests, prep instructions, insurance,
-"is the doctor in today") and cleanly hands the rest to a human.
+A clinic runs one or more WhatsApp numbers. Each number is answered around the
+clock by an inbound agent (`wa_agent`) that replies like a receptionist, records
+appointment requests, and hands off to staff when it should. The clinic owner or
+lead doctor manages the whole fleet from one web console (`dashboard`): how many
+people booked today, who is waiting for a human, what each agent is saying, and
+whether every agent is healthy.
 
-Testable on any WhatsApp Business account via the official Meta **WhatsApp Cloud
-API** (Graph API `v27.0`). No unofficial libraries, no browser automation.
+Users:
+- **Patient**: messages the clinic on WhatsApp. Never sees the dashboard.
+- **Front desk / staff**: picks up handoffs. Uses the dashboard, and WhatsApp
+  `#resume` commands as a fallback.
+- **Owner / lead doctor**: wants the daily numbers and fleet health at a glance.
 
-## 2. Guiding principles
-
-1. **Receptionist, not chatbot.** 1 to 3 sentences. Answer the question asked.
-   One follow-up question at most. No bullet lists unless the patient asks for a
-   list. No emojis unless the patient uses them first.
-2. **One reply per burst.** Patients type in bursts ("hi", "i need an appt",
-   "for tomorrow"). We wait a short window, read the whole burst, and send one
-   answer. This is the single biggest "not spam" lever.
-3. **Never guess clinic facts.** Everything about the clinic comes from a config
-   file. If it is not in the config, the agent says it will check with the team.
-4. **Know when to stop.** Emergencies, complaints, medical advice, anything
-   outside the config -> short reply + human handoff. Once a human is in, the bot
-   goes quiet for that conversation.
-5. **Boring, native infrastructure.** Node 24 built-ins: `node:http`,
-   `node:sqlite`, `node:crypto`, `node:test`, global `fetch`,
-   `process.loadEnvFile`. One runtime dependency: `@anthropic-ai/sdk`.
-   TypeScript runs directly under Node's type stripping in dev; `tsc` for prod.
-
-## 3. Architecture (one process)
+## 2. Repository layout
 
 ```
-WhatsApp user ──> Meta Cloud API ──POST /webhook──> node:http server
-                                                        │ verify X-Hub-Signature-256
-                                                        │ parse payload -> InboundMessage[]
-                                                        │ 200 OK immediately
-                                                        ▼
-                                                   Store (node:sqlite)
-                                                   - dedupe by wamid
-                                                   - conversation state
-                                                   - message history
-                                                        ▼
-                                                   Coalescer (per conversation)
-                                                   - wait N ms for more messages
-                                                   - one in-flight turn per conversation
-                                                        ▼
-                                                   Agent (Claude, tool loop)
-                                                   - system prompt from clinic config
-                                                   - tools: appointment request,
-                                                     human handoff, emergency flag
-                                                        ▼
-                                                   Formatter (WhatsApp-safe text)
-                                                        ▼
-                                                   WhatsApp client (fetch)
-                                                   - mark read + typing indicator
-                                                   - send single text reply
-                                                        │
-                                                   Notifier -> staff WhatsApp / webhook
+inbound_agent/
+  plan.md, spec.md, AGENTS.md     root: roadmap + system contract
+  wa_agent/                       one agent = one clinic number (Node 24, SQLite)
+  dashboard/                      web console for the fleet (Next.js)
 ```
 
-### Modules
+Each folder is a standalone project with its own package.json, env, tests and
+deploy. They integrate only over HTTP (spec §4).
 
-| Path | Responsibility |
-|---|---|
-| `src/index.ts` | Boot: load env, open DB, start server, wire pipeline, graceful shutdown |
-| `src/config.ts` | Typed env loading and validation; clinic profile loading |
-| `src/server.ts` | `node:http` routes: `GET /webhook` (verify), `POST /webhook`, `GET /health` |
-| `src/whatsapp/verify.ts` | HMAC-SHA256 signature check, verify-token handshake |
-| `src/whatsapp/types.ts` | Webhook payload and send-API types |
-| `src/whatsapp/parse.ts` | Payload -> normalized `InboundMessage[]` (text, non-text, statuses) |
-| `src/whatsapp/client.ts` | `sendText`, `markReadAndTyping` via Graph API |
-| `src/conversation/store.ts` | SQLite schema + queries (conversations, messages, appointment requests) |
-| `src/conversation/coalescer.ts` | Debounce window + per-conversation lock |
-| `src/agent/prompt.ts` | Builds the receptionist system prompt from the clinic profile |
-| `src/agent/tools.ts` | Tool JSON schemas + executors |
-| `src/agent/agent.ts` | Claude call loop, history assembly, refusal/error fallbacks |
-| `src/agent/format.ts` | Markdown -> WhatsApp formatting, length guard |
-| `src/pipeline.ts` | Orchestrates inbound -> store -> coalesce -> agent -> send |
-| `src/notify.ts` | Staff notifications (WhatsApp numbers and/or generic webhook) |
-| `src/logger.ts` | Minimal structured JSON logger |
-| `config/clinic.json` | The only place clinic facts live |
-| `scripts/chat.ts` | Local terminal chat with the agent (no WhatsApp needed) |
-| `scripts/simulate-webhook.ts` | Posts a signed fake inbound webhook at the local server |
-| `test/*.test.ts` | `node:test` unit and pipeline tests with fakes |
+## 3. Phases
 
-## 4. Build phases
+### Phase A: single agent, live (done, 2026-12-23)
+- Meta Cloud API webhook + send, coalescing, SQLite history, tool loop with
+  appointment request / handoff / emergency, staff commands, pluggable LLM
+  provider, tests, seed data, docs. Verified on a real phone.
 
-### Phase 0: Docs (this commit)
-- [x] `plan.md`
-- [x] `spec.md`
+### Phase B: agent becomes a fleet member (next)
+Changes inside `wa_agent` so a dashboard can manage it:
+- `AGENT_ID` / `AGENT_NAME` identity in config and logs.
+- Admin API (spec §4): stats, conversations, messages, mode switch,
+  appointment requests with status workflow, health, server-sent events.
+- Bearer auth via `ADMIN_API_TOKEN`; rate-limited; same `node:http` server.
+- Appointment request status: `new -> confirmed | cancelled | no_show` with
+  `handled_by` and `handled_at`.
+- Optional: outbound "your appointment is confirmed" text when staff confirm
+  inside the 24-hour window (template later).
+- Tests for every endpoint.
 
-### Phase 1: Skeleton and WhatsApp plumbing
-- `package.json`, `tsconfig.json`, `.env.example`, `.gitignore`
-- `config.ts`, `logger.ts`
-- `server.ts` with verify handshake, signature check on raw body, health route
-- `whatsapp/parse.ts` + `whatsapp/client.ts`
-- Tests: signature verification, handshake, payload parsing
-- Exit criterion: `scripts/simulate-webhook.ts` hits the server, is accepted,
-  and the parsed message is logged.
+### Phase C: dashboard MVP
+`dashboard/` (Next.js App Router, TypeScript, Tailwind, shadcn/ui):
+- Fleet config: list of agents `{ id, name, baseUrl, token }` from env or a
+  small JSON file; health polling.
+- **Overview**: today's appointment requests across the fleet, handoff queue,
+  per-agent cards (status, last message, conversations today, model/provider).
+- **Agent page**: conversation list with mode badges, message thread view,
+  Resume / Pause buttons, appointment requests table with status actions.
+- **Appointments page**: fleet-wide table, filters by day and status, confirm /
+  cancel, export CSV.
+- Single admin login (password from env, signed cookie). Responsive from
+  phone to desktop; minimal, calm styling; no charts until the data earns them.
+- Live updates via the agents' SSE endpoint with polling fallback.
 
-### Phase 2: Conversation state
-- `store.ts` on `node:sqlite` with migrations on boot
-- Dedupe by `wamid`, conversation `mode` (`bot` | `human`), history
-- `coalescer.ts` with configurable window and per-conversation lock
-- Tests: dedupe, coalescing bursts, lock prevents overlapping turns
+### Phase D: multi-clinic and production hardening
+- Users and roles (owner, staff) per clinic; audit log of dashboard actions.
+- Agents registered from the dashboard (not env), tokens rotated from the UI.
+- Postgres option behind `store.ts` for agents that outgrow SQLite.
+- Deployment: Docker Compose for one clinic (N agents + dashboard); README.
+- Analytics: response times, handoff rate, bookings per day, per agent.
 
-### Phase 3: The receptionist brain
-- `clinic.json` schema and sample clinic
-- `prompt.ts`: persona, tone rules, hard limits, clinic facts, current time in
-  clinic timezone (placed after the cache breakpoint)
-- `tools.ts`: `create_appointment_request`, `request_human_handoff`,
-  `flag_emergency`
-- `agent.ts`: `claude-opus-5-5`, low effort, short `max_tokens`, server-side
-  refusal fallbacks, manual tool loop capped at 4 iterations, prompt caching on
-  the system prompt
-- `format.ts`: WhatsApp-safe output
-- `scripts/chat.ts` for fast persona iteration
-- Tests: format rules, agent loop with a fake Anthropic client, tool effects
-
-### Phase 4: End-to-end and operations
-- `pipeline.ts` wiring; non-text message handling; human-mode silence;
-  staff `#resume` command
-- `notify.ts`
-- `README.md`: Meta app setup, test number, tunnel, env vars, deploy
-- `Dockerfile`
-- Tests: full pipeline with fake WhatsApp + fake LLM
-
-### Phase 5 (later, not in this pass)
-- Real calendar integration behind the appointment tool
-- Voice note transcription
-- Interactive buttons for yes/no confirmations
-- Multi-clinic / multi-number routing
-- Admin dashboard for handoffs
-
-## 5. Key decisions and why
+## 4. Key decisions
 
 | Decision | Why |
 |---|---|
-| Meta Cloud API directly over `fetch` | Official, works on any WABA, no SDK drift, three endpoints total |
-| `node:http` instead of Express | Need raw body bytes for HMAC anyway; three routes do not justify a framework |
-| `node:sqlite` | Zero-ops persistence, survives restarts, one file; swap for Postgres later behind `store.ts` |
-| Coalescing window (default 2500 ms) | Turns a 3-message burst into one reply; the main anti-spam mechanism |
-| One in-flight turn per conversation | Prevents two replies racing each other when the model is slow |
-| Manual tool loop (not the SDK tool runner) | We persist history ourselves, cap iterations, and need explicit refusal handling; the loop is ~40 lines |
-| `claude-opus-5-5`, effort `low`, `max_tokens` 600 | Receptionist replies are short; low effort is faster and cheaper and still accurate against a config-driven prompt |
-| Server-side refusal fallbacks on | A refused turn should still produce a polite "let me get a colleague" rather than silence |
-| Human mode is sticky | Nothing worse than a bot talking over a nurse; resume is explicit |
-| Clinic facts only from `clinic.json` | Hallucinated opening hours are a real-world harm; the prompt forbids inventing facts |
-| Pluggable `LLM_PROVIDER` with an OpenAI-compatible adapter | Lets the same agent run on free tiers (Groq, OpenRouter, NVIDIA NIM, Cloudflare) by translating the request shape; Anthropic stays the default and untouched |
+| Dashboard reads through the agent's Admin API, no shared DB | Each agent stays self-contained and deployable alone; fleet of N agents is just N base URLs; no schema coupling |
+| Admin API inside the existing `node:http` server | No new process or dependency; auth is one bearer token per agent |
+| Next.js for the dashboard | Server components keep agent tokens server-side; shadcn/ui gives minimal, accessible components quickly; one deploy target (Vercel or Docker) |
+| SSE for live updates | One-way server push is all the console needs; trivial on `node:http`; falls back to polling |
+| Monorepo without a root package.json | The two projects have different runtimes and release cadences; folder isolation keeps tooling simple |
 
-## 6. Risks and mitigations
+## 5. Keeping the plans in sync
 
-| Risk | Mitigation |
-|---|---|
-| Meta retries webhooks -> duplicate replies | Dedupe on `wamid` before anything else; always 200 fast |
-| Model writes long answers | Prompt rules + `max_tokens` + formatter warning; `scripts/chat.ts` to iterate quickly |
-| Staff notification outside 24h window fails | Documented; optional generic webhook (Slack etc.) as the reliable channel |
-| Temporary access tokens expire in 24h | README explains System User permanent token for production |
-| Patient sends a voice note / image | Polite text-only reply, logged, counts toward handoff if repeated |
-| Emergency described in chat | `flag_emergency` tool: immediate emergency-number reply, handoff, staff alert |
+- Phase status is recorded here first, then mirrored in the sub-project plans.
+- The Admin API contract lives in root `spec.md` §4 only; sub-project specs
+  reference it by section, never copy it.
+- Every PR that changes an endpoint, a status value, or a shared type updates
+  root `spec.md`, `wa_agent/spec.md` and `dashboard/spec.md` together.
