@@ -3,6 +3,7 @@ import { handleVerifyHandshake, verifySignature } from "./whatsapp/verify.ts";
 import { parseWebhook } from "./whatsapp/parse.ts";
 import type { InboundMessage, StatusUpdate } from "./whatsapp/types.ts";
 import { log } from "./logger.ts";
+import type { AdminApi } from "./admin/api.ts";
 
 export interface ServerOptions {
   verifyToken: string;
@@ -11,6 +12,8 @@ export interface ServerOptions {
   onInbound: (messages: InboundMessage[]) => void;
   onStatus?: (statuses: StatusUpdate[]) => void;
   maxBodyBytes?: number;
+  /** Admin API (root spec §4); when absent, /api routes return 404. */
+  admin?: AdminApi;
 }
 
 const started = Date.now();
@@ -22,6 +25,10 @@ export function createWebhookServer(opts: ServerOptions): Server {
   return createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     try {
+      if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+        if (opts.admin && (await opts.admin.handle(req, res, url))) return;
+        return text(res, 404, "Not found");
+      }
       if (req.method === "GET" && url.pathname === "/health") {
         return json(res, 200, { ok: true, uptimeSec: Math.floor((Date.now() - started) / 1000) });
       }
@@ -46,6 +53,7 @@ export function createWebhookServer(opts: ServerOptions): Server {
         }
         // REQ-WH-003: acknowledge first, process after.
         text(res, 200, "OK");
+        opts.admin?.noteWebhook();
         setImmediate(() => {
           try {
             const parsed = parseWebhook(payload, opts.expectedPhoneNumberId);

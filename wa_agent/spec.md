@@ -186,6 +186,57 @@ fallback path (REQ-LLM-007) produces `fallbackReply`.
 include `provider: { data_collection: "deny" }` so prompts never route to
 providers that may train on them.
 
+### 3.4 Admin API (dashboard integration)
+
+The endpoint table and wire types are owned by the root `../spec.md` §3 and §4
+and are not repeated here. Agent-side obligations:
+
+**REQ-API-001** The Admin API is mounted on the same `node:http` server under
+`/api`; `GET /health` stays unauthenticated for liveness.
+
+**REQ-API-002** When `ADMIN_API_TOKEN` is unset every `/api` route MUST answer
+`404` and boot MUST log a warning that the API is disabled.
+
+**REQ-API-003** Auth is `Authorization: Bearer <ADMIN_API_TOKEN>` compared in
+constant time; failures answer `401` with `{ error: { code: "unauthorized" } }`
+and no further detail.
+
+**REQ-API-004** `OPTIONS` preflight and CORS headers are emitted only for
+origins listed in `ADMIN_CORS_ORIGINS` (SYS-016).
+
+**REQ-API-005** Rate limit: 60 requests per minute per token, fixed window,
+`429` with `Retry-After` seconds (SYS-015).
+
+**REQ-API-006** All JSON responses carry `Cache-Control: no-store`; errors use
+`{ error: { code, message } }` with codes `unauthorized`, `rate_limited`,
+`invalid_query`, `invalid_body`, `invalid_json`, `invalid_wa_id`,
+`invalid_id`, `not_found`, `invalid_transition`, `outside_window`,
+`send_failed`, `payload_too_large`, `internal`.
+
+**REQ-API-007** `POST /api/conversations/:waId/mode` has the same effect as the
+staff `#pause` / `#resume` commands (REQ-CONV-012) and logs `by`.
+
+**REQ-API-008** `POST /api/conversations/:waId/messages` sends through the
+WhatsApp client only if the patient's last inbound message is within 24 hours;
+otherwise `409 outside_window`. The sent text is persisted as an assistant row
+with its outbound wamid and `last_outbound_at` is updated.
+
+**REQ-API-009** `PATCH /api/appointment-requests/:id` enforces SYS-013
+transitions, records `handled_by` / `handled_at`, and appends an optional note
+to `notes` as `[by] note`.
+
+**REQ-API-010** Schema changes are additive and applied on boot via
+`PRAGMA table_info` checks (never destructive).
+
+**REQ-API-011** `GET /api/events` is Server-Sent Events: `: connected` then an
+initial `health` event, then `message` / `mode` / `appointment_request`
+events as the store changes, a `: ping` comment every 15 s and a `health`
+event every 30 s. Every `data` object carries `agentId`.
+
+**REQ-API-012** Stats and "today" use the clinic timezone (SYS-030); handoffs,
+emergencies and fallback replies are counted from the append-only
+`agent_events` table so resumed conversations still count.
+
 ---
 
 ## 4. Conversation behaviour
@@ -398,7 +449,11 @@ CREATE TABLE IF NOT EXISTS appointment_requests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   wa_id TEXT NOT NULL, patient_name TEXT, reason TEXT, preferred_window TEXT,
   callback_number TEXT, notes TEXT, status TEXT NOT NULL DEFAULT 'new',
+  handled_by TEXT, handled_at INTEGER,          -- added by migration (REQ-API-010)
   created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS agent_events (        -- handoff | emergency | fallback
+  id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, wa_id TEXT, created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_messages_wa ON messages(wa_id, id);
 ```
@@ -440,6 +495,10 @@ CREATE INDEX IF NOT EXISTS idx_messages_wa ON messages(wa_id, id);
 | `STAFF_WHATSAPP_NUMBERS` | no | | comma-separated wa_ids |
 | `STAFF_NOTIFY_WEBHOOK_URL` | no | | |
 | `LOG_LEVEL` | no | `info` | debug/info/warn/error |
+| `ADMIN_API_TOKEN` | no | | Enables the Admin API for the dashboard (root spec §4); unset = disabled |
+| `ADMIN_CORS_ORIGINS` | no | | Comma-separated origins allowed to call /api from a browser |
+| `AGENT_ID` | no | `agent-<phone number id>` | Stable fleet id, `[a-z0-9-]` |
+| `AGENT_NAME` | no | clinic name | Display name in the dashboard |
 
 **REQ-CFG-001** Missing required variables MUST fail boot with a message
 listing every missing name.
@@ -513,6 +572,7 @@ log outbound messages instead of calling Meta.
 | `coalescer.test.ts` burst -> one flush, cap, lock | REQ-CONV-003..005 |
 | `format.test.ts` markdown stripping, bullets, length | REQ-TONE-003, REQ-OUT-005 |
 | `agent.test.ts` tool loop, refusal fallback, iteration cap | REQ-LLM-004..007 |
+| `admin-api.test.ts` auth, disabled mode, every endpoint, transitions, window, rate limit, CORS, SSE | REQ-API-001..012, SYS-010..016 |
 | `pipeline.test.ts` end-to-end with fakes: text reply, human mode silence, unsupported media, staff commands, emergency | REQ-CONV-006..014, REQ-SAFE-001 |
 
 ---

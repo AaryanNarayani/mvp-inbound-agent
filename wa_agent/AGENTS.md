@@ -59,6 +59,10 @@ Meta webhook -> server.ts (verify HMAC on raw body, 200 fast) -> pipeline.ingest
 | `src/agent/tools.ts` | Tool JSON schemas (`strict`) and executors with side effects |
 | `src/agent/agent.ts` | Manual tool loop, retries, refusal handling, transcript for persistence |
 | `src/agent/format.ts` | Markdown -> WhatsApp text, length clamp |
+| `src/admin/api.ts` | Admin API router for the dashboard (root spec §4): bearer auth, CORS, rate limit, all endpoints, SSE |
+| `src/admin/events.ts` | In-process event bus; the store emits on every change, SSE broadcasts |
+| `src/admin/types.ts` | Wire types mirroring root spec §3 |
+| `src/admin/day.ts` | Clinic-local day bounds and ISO helpers |
 | `src/agent/providers/index.ts` | `createProviderCreateMessage(env)`: picks Anthropic (default) or the OpenAI-compatible adapter from `LLM_PROVIDER` |
 | `src/agent/providers/openai-compatible.ts` | Pure request/response mappers (Anthropic beta params <-> chat completions) plus a fetch transport with one 429/5xx retry; used for free tiers (Groq, OpenRouter, NVIDIA NIM, Cloudflare) |
 | `config/clinic.json` | The only place clinic facts live |
@@ -96,6 +100,11 @@ Meta webhook -> server.ts (verify HMAC on raw body, 200 fast) -> pipeline.ingest
 - **`claude-opus-5-5`, effort `low`, `max_tokens` 600, `fallbacks: "default"`**
   with beta `server-side-fallback-2026-07-01`. A refusal after fallbacks =>
   profile `fallbackReply` + handoff.
+- **Events come from the store.** `Store.setEvents(bus)` makes every data change
+  (messages, mode, appointment requests) emit an event, so the pipeline, tools,
+  staff commands and the Admin API all feed SSE without knowing about it.
+  Countable events (handoff, emergency, fallback) are also appended to
+  `agent_events` for stats.
 - **History persistence.** Assistant rows keep `text` and `tool_use` blocks,
   tool results are stored as `kind: 'tool'` user rows, thinking blocks are
   dropped. History is append-only (`REQ-CONV-016`).
@@ -138,6 +147,7 @@ DRY_RUN=1 npm run dev && npm run simulate -- "are you open?"   # local webhook t
 | Webhook shape | `whatsapp/types.ts`, `parse.ts`, `test/parse.test.ts`, `test/helpers.ts` payload builders |
 | Reply formatting | `format.ts`, `test/format.test.ts`; keep WhatsApp syntax only (`*bold*`, `_italic_`, `•`) |
 | Staff commands | `STAFF_CMD` in `pipeline.ts`, README "Human handoff commands", `spec.md` REQ-CONV-012 |
+| Admin API endpoint or wire type | root `../spec.md` §3/§4 first, then `src/admin/types.ts`, `src/admin/api.ts`, store query, `test/admin-api.test.ts`, `spec.md` §3.4, and tell the dashboard project |
 | Prompt wording | Check with `npm run chat` using `/burst a | b | c`; keep the stable block free of dates |
 
 ## Gotchas

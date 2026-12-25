@@ -1,6 +1,6 @@
 # Specification: Dashboard
 
-Status: draft v0.1 (2026-12-25). Requirement ids `DB-xxx`. Integration contract:
+Status: v1.0 (2026-12-25), implemented. Requirement ids `DB-xxx`. Integration contract:
 root `spec.md` §3 (types) and §4 (Admin API). Phase C scope only.
 
 ## 1. Users and auth
@@ -75,7 +75,19 @@ URLs or analytics.
 overview. **DB-081** All agent calls have a 5 s timeout and never block other
 agents. **DB-082** `Cache-Control: no-store` on data routes (SYS-043).
 
-## 7. Tests
+## 7. Implementation notes (v1.0)
+
+- Live updates (§4) are implemented as "refresh on event": the multiplexed
+  stream triggers a debounced server re-render of the current page rather than
+  patching client state. It meets DB-061 (under 2 s) with far less code.
+- Agent cards and settings show "last seen" for an unreachable agent only when
+  a previous successful health check exists in this server process (DB-022).
+- Dates render in the viewer's locale after hydration; the server renders a UTC
+  fallback (hydration-safe).
+- The mobile layout of the appointments table is a card list with the same
+  actions and CSV export.
+
+## 8. Tests
 
 Component tests for the queue, agent card and appointment row; route tests for
 login and the fleet loader; an integration test against two fake agents (one

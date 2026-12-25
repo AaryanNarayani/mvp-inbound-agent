@@ -20,26 +20,28 @@ on a phone at the front desk.
   with a signed cookie. Phase D adds users.
 - Tests: Vitest + Testing Library for components, MSW-style fakes for agents.
 
-## Milestones (Phase C)
+## Milestones (Phase C) — done 2026-12-25 unless noted
 
-1. **Scaffold**: `create-next-app`, Tailwind, shadcn init, layout shell
+1. [x] **Scaffold**: `create-next-app`, Tailwind, shadcn init, layout shell
    (sidebar on desktop, bottom tabs on phone), login page, fleet config loader,
    agent client with 5 s timeouts and typed responses from root `spec.md` §3.
-2. **Overview**: today's numbers (bookings, conversations, handoffs,
+2. [x] **Overview**: today's numbers (bookings, conversations, handoffs,
    emergencies) across the fleet; handoff queue; agent cards with health.
-3. **Agent page**: conversations list with mode badges, thread view,
+3. [x] **Agent page**: conversations list with mode badges, thread view,
    Resume / Pause, staff reply box, appointment requests with status actions.
-4. **Appointments page**: fleet-wide table, day and status filters, confirm /
+4. [x] **Appointments page**: fleet-wide table, day and status filters, confirm /
    cancel / no-show, CSV export.
-5. **Live**: subscribe to each agent's SSE through a server route; update the
+5. [x] **Live**: subscribe to each agent's SSE through a server route; update the
    queue and threads without reload; polling fallback every 15 s.
-6. **Polish**: empty states, loading skeletons, error toasts for unreachable
+6. [x] **Polish**: empty states, loading skeletons, error toasts for unreachable
    agents, keyboard shortcuts for the queue, dark mode.
 
 ## Dependencies on `wa_agent` (Phase B must land first)
 
-Admin API, appointment status workflow, agent identity, SSE. Until then the
-dashboard runs against a fake agent server shipped in `dashboard/test/fake-agent`.
+Admin API, appointment status workflow, agent identity, SSE. The dashboard
+was built and verified against `dashboard/test/fake-agent/server.mjs`, which
+implements the full root §4 contract; swap `FLEET_JSON` to a real agent once
+Phase B lands.
 
 ## Later (Phase D)
 

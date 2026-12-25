@@ -38,7 +38,7 @@ deploy. They integrate only over HTTP (spec §4).
   appointment request / handoff / emergency, staff commands, pluggable LLM
   provider, tests, seed data, docs. Verified on a real phone.
 
-### Phase B: agent becomes a fleet member (next)
+### Phase B: agent becomes a fleet member (done, 2026-12-25)
 Changes inside `wa_agent` so a dashboard can manage it:
 - `AGENT_ID` / `AGENT_NAME` identity in config and logs.
 - Admin API (spec §4): stats, conversations, messages, mode switch,
@@ -50,7 +50,7 @@ Changes inside `wa_agent` so a dashboard can manage it:
   inside the 24-hour window (template later).
 - Tests for every endpoint.
 
-### Phase C: dashboard MVP
+### Phase C: dashboard MVP (done, 2026-12-25)
 `dashboard/` (Next.js App Router, TypeScript, Tailwind, shadcn/ui):
 - Fleet config: list of agents `{ id, name, baseUrl, token }` from env or a
   small JSON file; health polling.

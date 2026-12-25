@@ -185,6 +185,7 @@ export class Pipeline {
       else store.addToolResultMessage(waId, t.content);
     });
 
+    if (result.usedFallback) store.logAgentEvent("fallback", waId);
     const reply = toWhatsAppText(result.replyText);
     log.info("turn complete", {
       waId: hashId(waId),

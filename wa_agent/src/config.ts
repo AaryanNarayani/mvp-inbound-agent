@@ -29,6 +29,11 @@ export interface Env {
   staffWhatsappNumbers: string[];
   staffNotifyWebhookUrl: string | undefined;
   dryRun: boolean;
+  /** Admin API (root spec §4). Unset token = API disabled. */
+  adminApiToken: string | undefined;
+  adminCorsOrigins: string[];
+  agentId: string;
+  agentName: string | undefined;
 }
 
 const REQUIRED = [
@@ -50,6 +55,14 @@ function list(v: string | undefined): string[] {
     .split(",")
     .map((s) => s.trim().replace(/^\+/, ""))
     .filter(Boolean);
+}
+
+/** SYS-003: stable lowercase id; defaults to the phone number id. */
+export function agentIdFrom(explicit: string | undefined, phoneNumberId: string | undefined): string {
+  const raw = (explicit || (phoneNumberId ? `agent-${phoneNumberId}` : "agent")).toLowerCase();
+  const id = raw.replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+  if (!id) throw new Error(`AGENT_ID "${explicit}" has no valid characters (use a-z, 0-9, -)`);
+  return id;
 }
 
 /** REQ-CFG-001: fail fast listing every missing required variable. */
@@ -105,6 +118,10 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env, opts: { require
     staffWhatsappNumbers: list(source.STAFF_WHATSAPP_NUMBERS),
     staffNotifyWebhookUrl: source.STAFF_NOTIFY_WEBHOOK_URL || undefined,
     dryRun: source.DRY_RUN === "1" || source.DRY_RUN === "true",
+    adminApiToken: source.ADMIN_API_TOKEN || undefined,
+    adminCorsOrigins: (source.ADMIN_CORS_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+    agentId: agentIdFrom(source.AGENT_ID, source.WHATSAPP_PHONE_NUMBER_ID),
+    agentName: source.AGENT_NAME || undefined,
   };
 }
 

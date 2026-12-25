@@ -238,6 +238,26 @@ handoff logic are unchanged. Conversations started on one provider keep
 working if you switch, but tool-call ids from the old provider stay in the
 stored history.
 
+## Admin API (for the dashboard)
+
+Set `ADMIN_API_TOKEN` (32+ random bytes) and the agent serves the Admin API
+defined in the root `../spec.md` §4 on the same port: health, stats,
+conversations, messages, mode switch, staff replies, appointment request status,
+and a Server-Sent Events stream.
+
+```bash
+curl -s http://localhost:3000/api/health -H "Authorization: Bearer $ADMIN_API_TOKEN"
+curl -s "http://localhost:3000/api/appointment-requests?status=new" -H "Authorization: Bearer $ADMIN_API_TOKEN"
+curl -s -X PATCH http://localhost:3000/api/appointment-requests/1 \
+  -H "Authorization: Bearer $ADMIN_API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"status":"confirmed","by":"front-desk","note":"10:30 with Dr. Rao"}'
+curl -N http://localhost:3000/api/events -H "Authorization: Bearer $ADMIN_API_TOKEN"
+```
+
+Without the token the `/api` routes answer 404. Set `AGENT_ID` and
+`AGENT_NAME` so the dashboard can tell agents apart, and
+`ADMIN_CORS_ORIGINS` only if a browser calls the API directly.
+
 ## Troubleshooting
 
 **Replies are sent but never arrive, and the status webhook says `failed` with
