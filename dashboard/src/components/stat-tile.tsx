@@ -16,7 +16,7 @@ export function StatTile({ label, value, tone = "default", hint, trend, upIsGood
     <div className="flex flex-col gap-3 rounded-lg border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-        {trend ? <Sparkline values={trend.series} days={trend.days} label={label} width={88} height={24} /> : null}
+        {trend ? <Sparkline values={trend.series} days={trend.days} label={label} width={88} height={24} className="hidden sm:block" /> : null}
       </div>
       <div className="flex items-baseline justify-between gap-2">
         <p
@@ -31,7 +31,13 @@ export function StatTile({ label, value, tone = "default", hint, trend, upIsGood
         </p>
         {hint ? <p className="truncate text-xs tabular-nums text-muted-foreground">{hint}</p> : null}
       </div>
-      {d ? <p className={cn("text-xs tabular-nums", deltaTone)}>{d.label}</p> : null}
+      {d || trend ? (
+        <div className="flex items-end justify-between gap-2">
+          {d ? <p className={cn("text-xs tabular-nums", deltaTone)}>{d.label}</p> : <span />}
+          {/* Narrow tiles (two per row on phones) have no room beside the label; the sparkline sits by the delta instead. */}
+          {trend ? <Sparkline values={trend.series} days={trend.days} label={label} width={64} height={20} className="sm:hidden" /> : null}
+        </div>
+      ) : null}
     </div>
   );
 }
