@@ -26,7 +26,7 @@ const whatsapp: WhatsAppClient = env.dryRun
 const notifier = createNotifier({ staffNumbers: env.staffWhatsappNumbers, webhookUrl: env.staffNotifyWebhookUrl, whatsapp });
 
 const agent = new Agent({
-  createMessage: createProviderCreateMessage(env),
+  createMessage: createProviderCreateMessage(env, { fallbackText: profile.fallbackReply }),
   profile,
   store,
   notifier,
@@ -54,9 +54,10 @@ const pipeline = new Pipeline({
   },
 });
 
-const admin = createAdminApi({
+const adminOpts = {
   token: env.adminApiToken,
   corsOrigins: env.adminCorsOrigins,
+  rateLimitPerMinute: env.adminRateLimitPerMin,
   store,
   whatsapp,
   events,
@@ -64,9 +65,11 @@ const admin = createAdminApi({
   agentId: env.agentId,
   agentName: env.agentName ?? profile.name,
   phoneNumberId: env.whatsappPhoneNumberId,
+  displayPhoneNumber: env.whatsappDisplayPhoneNumber,
   model: activeModel(env),
   provider: providerLabel(env),
-});
+};
+const admin = createAdminApi(adminOpts);
 if (!env.adminApiToken) log.warn("admin API disabled: set ADMIN_API_TOKEN to enable /api for the dashboard");
 
 const server = createWebhookServer({
@@ -105,3 +108,19 @@ function shutdown(signal: string) {
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("unhandledRejection", (err) => log.error("unhandled rejection", { err }));
+
+// Resolve the human-readable number for the dashboard when it is not configured (best effort).
+if (!adminOpts.displayPhoneNumber && !env.dryRun && env.whatsappAccessToken && env.whatsappPhoneNumberId) {
+  fetch(`https://graph.facebook.com/${env.graphApiVersion}/${env.whatsappPhoneNumberId}?fields=display_phone_number`, {
+    headers: { Authorization: `Bearer ${env.whatsappAccessToken}` },
+    signal: AbortSignal.timeout(8000),
+  })
+    .then(async (res) => {
+      const body = (await res.json()) as { display_phone_number?: string };
+      if (res.ok && body.display_phone_number) {
+        adminOpts.displayPhoneNumber = body.display_phone_number;
+        log.info("resolved display phone number", { displayPhoneNumber: body.display_phone_number });
+      }
+    })
+    .catch((err) => log.debug("display phone number lookup failed", { err }));
+}

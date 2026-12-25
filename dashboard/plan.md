@@ -35,6 +35,11 @@ on a phone at the front desk.
    queue and threads without reload; polling fallback every 15 s.
 6. [x] **Polish**: empty states, loading skeletons, error toasts for unreachable
    agents, keyboard shortcuts for the queue, dark mode.
+   Second pass (2026-12-25): sparklines and deltas on stat tiles, activity feed,
+   avatar initials, grouped thread bubbles with day separators and tool chips,
+   Cmd/Ctrl+Enter composer with 24-hour-window state, sortable appointments
+   table with totals strip and day navigation, theme toggle, mobile title bar,
+   layout-matched skeletons, richer fake-agent seed with 7 days of history.
 
 ## Dependencies on `wa_agent` (Phase B must land first)
 

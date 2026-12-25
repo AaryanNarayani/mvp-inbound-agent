@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { AgentError } from "./agent-client";
-import { clientFor, agentStatus } from "./data";
+import { clientFor, agentStatus, invalidateAgentStatus } from "./data";
 import { getAgent } from "./fleet";
 import { dashboardPassword, sessionSecret } from "./env";
 import { passwordMatches, SESSION_COOKIE, SESSION_TTL_SEC, signSession } from "./session";
@@ -54,6 +54,7 @@ export async function setConversationMode(agentId: string, waId: string, mode: C
   if (!agent) return { ok: false, error: "Unknown agent" };
   try {
     await clientFor(agent).setMode(waId, { mode, by: actor(), reason: mode === "human" ? "Paused from dashboard" : undefined });
+    invalidateAgentStatus(agentId);
     revalidatePath("/");
     revalidatePath(`/agents/${agentId}`);
     return { ok: true, data: undefined };
@@ -81,6 +82,7 @@ export async function setAppointmentStatus(agentId: string, id: number, status: 
   if (!agent) return { ok: false, error: "Unknown agent" };
   try {
     await clientFor(agent).setRequestStatus(id, { status, by: actor() });
+    invalidateAgentStatus(agentId);
     revalidatePath("/");
     revalidatePath("/appointments");
     revalidatePath(`/agents/${agentId}`);

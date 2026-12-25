@@ -137,3 +137,10 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Counts align in lists and tables; large stat values keep proportional figures (dataviz). */
+table,
+dl,
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

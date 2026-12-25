@@ -1,0 +1,50 @@
+{
+  "name": "Lakeside Children's Clinic",
+  "timezone": "Asia/Kolkata",
+  "address": "7 Lakeside Avenue, HSR Layout Sector 2, Bengaluru 560102 (opposite Agara Lake gate)",
+  "phone": "+91 80 4567 9012",
+  "emergencyNumber": "112",
+  "website": "https://lakesidekids.example",
+  "hours": {
+    "mon": "09:00-13:00,16:00-19:30",
+    "tue": "09:00-13:00,16:00-19:30",
+    "wed": "09:00-13:00,16:00-19:30",
+    "thu": "09:00-13:00,16:00-19:30",
+    "fri": "09:00-13:00,16:00-19:30",
+    "sat": "09:00-13:30",
+    "sun": "closed"
+  },
+  "services": [
+    "Paediatric consultation (newborn to 16 years)",
+    "Well-baby check-ups and growth monitoring",
+    "Vaccinations (all national and optional schedules)",
+    "Nebulisation",
+    "Child nutrition counselling",
+    "Developmental screening",
+    "Basic lab tests (sample collection 9:00-11:00)"
+  ],
+  "clinicians": [
+    { "name": "Dr. Ananya Rao", "specialty": "Paediatrician", "days": ["mon", "tue", "wed", "thu", "fri", "sat"] },
+    { "name": "Dr. Vikram Nair", "specialty": "Paediatrician", "days": ["mon", "wed", "fri"], "notes": "Evening slots only (16:00-19:30)." },
+    { "name": "Shalini Iyer", "specialty": "Child nutritionist", "days": ["tue", "thu"] }
+  ],
+  "bookingPolicy": "Appointments are requested over WhatsApp or phone and confirmed by the front desk, usually within an hour during opening hours. Sick children are seen the same day where possible; vaccination visits should be booked a day ahead. Cancellations are free with 2 hours notice.",
+  "fees": "Consultation ₹700, follow-up within 7 days ₹350, well-baby visit ₹600. Vaccines are charged at MRP and quoted at the desk.",
+  "insurance": "We do not do cashless insurance. We provide itemised receipts that can be submitted for reimbursement.",
+  "preparation": {
+    "Vaccination": "Bring the vaccination card. Give the child a light meal before coming. A mild fever after the shot is normal.",
+    "First visit": "Bring the birth summary, previous prescriptions and the vaccination card.",
+    "Blood tests": "No fasting needed for most children's tests; we will tell you if it is."
+  },
+  "faqs": [
+    { "q": "Is there parking?", "a": "Street parking in front of the clinic; a pram-friendly ramp at the entrance." },
+    { "q": "Do you see newborns?", "a": "Yes, from day 1. Newborn visits are prioritised in the morning session." },
+    { "q": "Can I get a fitness certificate for school?", "a": "Yes, after a consultation with the paediatrician." },
+    { "q": "Do you offer video consultations?", "a": "Follow-ups and nutrition counselling can be done by video. New complaints are seen in person." }
+  ],
+  "languages": ["English", "Hindi", "Kannada"],
+  "unsupportedMediaReply": "I can only read text messages here. Could you type your question?",
+  "emergencyReply": "If this is an emergency please call 112 now or go to the nearest emergency department. I have alerted our team as well.",
+  "fallbackReply": "Sorry, I couldn't process that just now. A team member will get back to you here shortly.",
+  "humanHandoffClosing": "I've passed this to our team and someone will reply here soon."
+}

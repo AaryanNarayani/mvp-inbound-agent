@@ -186,6 +186,8 @@ fallback path (REQ-LLM-007) produces `fallbackReply`.
 include `provider: { data_collection: "deny" }` so prompts never route to
 providers that may train on them.
 
+**REQ-LLM-015** `LLM_PROVIDER=none` MUST boot without LLM credentials, make no network calls, and answer every turn with the profile's `fallbackReply` (used by demo fleet agents and smoke tests).
+
 ### 3.4 Admin API (dashboard integration)
 
 The endpoint table and wire types are owned by the root `../spec.md` §3 and §4
@@ -204,7 +206,7 @@ and no further detail.
 **REQ-API-004** `OPTIONS` preflight and CORS headers are emitted only for
 origins listed in `ADMIN_CORS_ORIGINS` (SYS-016).
 
-**REQ-API-005** Rate limit: 60 requests per minute per token, fixed window,
+**REQ-API-005** Rate limit: 600 requests per minute (default; `ADMIN_RATE_LIMIT_PER_MIN`) per token, fixed window,
 `429` with `Retry-After` seconds (SYS-015).
 
 **REQ-API-006** All JSON responses carry `Cache-Control: no-store`; errors use
@@ -473,6 +475,7 @@ CREATE INDEX IF NOT EXISTS idx_messages_wa ON messages(wa_id, id);
 | `WHATSAPP_ACCESS_TOKEN` | yes | | Meta access token (temporary for tests, System User for prod) |
 | `WHATSAPP_PHONE_NUMBER_ID` | yes | | From Meta app dashboard |
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | no | | WABA id from the dashboard; used to verify the app is subscribed to the WABA |
+| `WHATSAPP_DISPLAY_PHONE_NUMBER` | no | | Human-readable number for the dashboard; resolved from Graph at boot when unset |
 | `WHATSAPP_VERIFY_TOKEN` | yes | | Any secret string you choose |
 | `META_APP_SECRET` | yes | | App Settings > Basic |
 | `ANTHROPIC_API_KEY` | yes* | | *or an `ant auth login` profile |

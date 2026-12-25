@@ -1,5 +1,7 @@
 import { loadFleet, publicAgent } from "@/lib/fleet";
 import { agentStatus } from "@/lib/data";
+import { formatDisplayPhone } from "@/lib/format";
+import { PageHeader } from "@/components/page-header";
 import { TimeAgo } from "@/components/time";
 import { TestConnection } from "@/components/test-connection";
 import { cn } from "@/lib/utils";
@@ -7,51 +9,59 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Settings" };
 
+function uptime(sec: number): string {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : h ? `${h}h ${m}m` : `${m}m`;
+}
+
 export default async function SettingsPage() {
   const fleet = loadFleet();
   const statuses = await Promise.all(fleet.map(agentStatus));
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-xl font-semibold">Settings</h1>
-        <p className="text-sm text-muted-foreground">The fleet is configured with FLEET_JSON on the server. Tokens are never shown here.</p>
-      </div>
+      <PageHeader title="Settings" description="The fleet comes from FLEET_JSON on the server. Tokens never leave it." />
       <ul className="flex flex-col gap-3">
         {statuses.map((s) => {
           const a = publicAgent(fleet.find((f) => f.id === s.agent.id)!);
+          const h = s.health;
           return (
-            <li key={a.id} className="flex flex-col gap-3 rounded-lg border bg-card p-4 md:flex-row md:items-start md:justify-between">
-              <div className="min-w-0">
-                <p className="font-medium">{a.name}</p>
-                <p className="font-mono text-xs text-muted-foreground">
+            <li key={a.id} className="flex flex-col gap-4 rounded-lg border bg-card p-4 md:flex-row md:items-start md:justify-between">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className={cn("size-2 rounded-full", s.reachable ? "bg-success" : "bg-destructive")} aria-hidden />
+                  <p className="font-medium">{a.name}</p>
+                  <span className="text-xs text-muted-foreground">{s.reachable ? "Online" : "Unreachable"}</span>
+                </div>
+                <p className="mt-0.5 font-mono text-xs text-muted-foreground">
                   {a.id} · {a.baseUrl}
                 </p>
-                <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
+                <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
                   <div>
-                    <dt className="text-xs text-muted-foreground">Status</dt>
-                    <dd className={cn("font-medium", s.reachable ? "text-success" : "text-destructive")}>{s.reachable ? "Online" : "Unreachable"}</dd>
+                    <dt className="text-xs text-muted-foreground">Number</dt>
+                    <dd className="font-mono tabular-nums">{h?.displayPhoneNumber ? formatDisplayPhone(h.displayPhoneNumber) : h?.phoneNumberId ?? "—"}</dd>
                   </div>
                   <div>
                     <dt className="text-xs text-muted-foreground">Model</dt>
-                    <dd className="truncate">{s.health?.model ?? "—"}</dd>
+                    <dd className="truncate">{h?.model ?? "—"}</dd>
                   </div>
                   <div>
                     <dt className="text-xs text-muted-foreground">Provider</dt>
-                    <dd className="truncate">{s.health?.provider ?? "—"}</dd>
+                    <dd className="truncate">{h?.provider ?? "—"}</dd>
                   </div>
                   <div>
                     <dt className="text-xs text-muted-foreground">Uptime</dt>
-                    <dd>{s.health ? `${Math.floor(s.health.uptimeSec / 3600)} h ${Math.floor((s.health.uptimeSec % 3600) / 60)} min` : "—"}</dd>
+                    <dd className="tabular-nums">{h ? uptime(h.uptimeSec) : "—"}</dd>
                   </div>
                   <div>
                     <dt className="text-xs text-muted-foreground">Last webhook</dt>
-                    <dd>
-                      <TimeAgo iso={s.health?.lastWebhookAt} />
+                    <dd className="tabular-nums">
+                      <TimeAgo iso={h?.lastWebhookAt} />
                     </dd>
                   </div>
                   <div>
                     <dt className="text-xs text-muted-foreground">API version</dt>
-                    <dd>{s.health?.apiVersion ?? "—"}</dd>
+                    <dd className="tabular-nums">{h?.apiVersion ?? "—"}</dd>
                   </div>
                 </dl>
                 {!s.reachable && s.error ? <p className="mt-2 text-xs text-destructive">{s.error}</p> : null}

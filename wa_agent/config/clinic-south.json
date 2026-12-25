@@ -1,0 +1,53 @@
+{
+  "name": "Riverside South Clinic",
+  "timezone": "Asia/Kolkata",
+  "address": "48 Hosur Main Road, Koramangala 5th Block, Bengaluru 560095 (above Canara Bank, 1st floor)",
+  "phone": "+91 80 4567 5678",
+  "emergencyNumber": "112",
+  "website": "https://riversideclinic.example/south",
+  "hours": {
+    "mon": "08:00-14:00,17:00-21:00",
+    "tue": "08:00-14:00,17:00-21:00",
+    "wed": "08:00-14:00,17:00-21:00",
+    "thu": "08:00-14:00,17:00-21:00",
+    "fri": "08:00-14:00,17:00-21:00",
+    "sat": "08:00-13:00",
+    "sun": "closed"
+  },
+  "services": [
+    "General physician consultation",
+    "Dentistry (cleaning, fillings, root canal, extractions)",
+    "Gynaecology and antenatal care",
+    "Orthopaedics",
+    "Vaccinations (children and adults)",
+    "Blood tests and basic lab work (sample collection 7:30-10:30)",
+    "X-ray",
+    "Health check-up packages"
+  ],
+  "clinicians": [
+    { "name": "Dr. Kavita Menon", "specialty": "General physician", "days": ["mon", "tue", "wed", "thu", "fri", "sat"] },
+    { "name": "Dr. Sameer Bhat", "specialty": "Dentist", "days": ["mon", "wed", "fri", "sat"], "notes": "Morning slots fill up fast; evenings usually free." },
+    { "name": "Dr. Lakshmi Prasad", "specialty": "Gynaecologist", "days": ["tue", "thu", "sat"] },
+    { "name": "Dr. Imran Qureshi", "specialty": "Orthopaedic surgeon", "days": ["tue", "thu"], "notes": "Evening slots only (17:00-21:00)." }
+  ],
+  "bookingPolicy": "Appointments are requested over WhatsApp or phone and confirmed by the front desk, usually within an hour during opening hours. Dental procedures need a consultation first. Walk-ins are accepted but booked patients are seen first. Cancellations are free with 2 hours notice.",
+  "fees": "General consultation ₹500, dental consultation ₹400 (cleaning ₹1,500, filling from ₹1,200), gynaecology consultation ₹800, orthopaedic consultation ₹900, follow-up within 7 days ₹250.",
+  "insurance": "We do not do cashless insurance. We provide itemised receipts and prescriptions that can be submitted for reimbursement.",
+  "preparation": {
+    "Blood tests": "Fast for 10-12 hours (water is fine). Come between 7:30 and 10:30. Bring any previous reports.",
+    "Dental cleaning": "Eat before you come; avoid coffee or tea right before. Bring a list of current medicines.",
+    "Antenatal visit": "Bring your previous scan reports and your pregnancy card.",
+    "X-ray": "Remove metal jewellery around the area; tell the technician if you may be pregnant."
+  },
+  "faqs": [
+    { "q": "Is there parking?", "a": "Yes, basement parking for cars and two-wheelers, free for patients for up to 2 hours." },
+    { "q": "Do you do root canals in one sitting?", "a": "Most are done in two sittings a week apart; Dr. Bhat decides after the first consultation." },
+    { "q": "Can I get a medical certificate?", "a": "Only after a consultation with a doctor at the clinic." },
+    { "q": "Do you offer video consultations?", "a": "Follow-ups with Dr. Menon and Dr. Prasad can be done by video. First visits are in person." }
+  ],
+  "languages": ["English", "Hindi", "Kannada", "Tamil"],
+  "unsupportedMediaReply": "I can only read text messages here. Could you type your question?",
+  "emergencyReply": "If this is an emergency please call 112 now or go to the nearest emergency department. I have alerted our team as well.",
+  "fallbackReply": "Sorry, I couldn't process that just now. A team member will get back to you here shortly.",
+  "humanHandoffClosing": "I've passed this to our team and someone will reply here soon."
+}

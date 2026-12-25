@@ -56,7 +56,7 @@ class ApiError extends Error {
 export function createAdminApi(opts: AdminApiOptions): AdminApi {
   const now = opts.now ?? Date.now;
   const startedAt = now();
-  const limitPerMin = opts.rateLimitPerMinute ?? 60;
+  const limitPerMin = opts.rateLimitPerMinute ?? 600;
   const buckets = new Map<string, { windowStart: number; count: number }>();
   const sseClients = new Set<ServerResponse>();
   const timers: NodeJS.Timeout[] = [];
@@ -112,7 +112,7 @@ export function createAdminApi(opts: AdminApiOptions): AdminApi {
     return given.length === tokenBuf.length && timingSafeEqual(given, tokenBuf);
   }
 
-  /** SYS-015: fixed window per token, 60/min. Returns seconds to wait when limited. */
+  /** SYS-015: fixed window per token, 600/min by default (ADMIN_RATE_LIMIT_PER_MIN). Returns seconds to wait when limited. */
   function rateLimited(key: string): number | null {
     const t = now();
     const b = buckets.get(key);

@@ -135,6 +135,30 @@ npm run simulate -- --image               # fake image message
 FROM=919876543210 NAME="Ravi" npm run simulate -- "I need an appointment"
 ```
 
+## Demo data and a demo fleet
+
+For dashboard screenshots you want a day that looks busy. Two commands:
+
+```bash
+node --disable-warning=ExperimentalWarning scripts/seed.ts --demo   # rich dataset into DATABASE_PATH (idempotent; add --reset to wipe)
+./scripts/demo-fleet.sh                                              # seeds the primary DB, starts two more agents on :3002 and :3003
+./scripts/demo-fleet.sh stop                                         # stops them
+```
+
+`--demo` writes about 30 conversations over the last 7 days (roughly 15 today)
+grounded in the clinic profile: hours, parking, fees, test prep, bookings with
+tool calls, a service the clinic does not offer, media the bot cannot read, a
+fallback reply, three live handoffs, one emergency, unanswered follow-ups, and
+appointment requests in every status with `handled_by` names. Times are in
+the clinic timezone.
+
+`demo-fleet.sh` runs two extra agents with `DRY_RUN=1` and
+`LLM_PROVIDER=none` (no WhatsApp or LLM credentials needed) using
+`config/clinic-south.json` and `config/clinic-lakeside.json`, each with its
+own seeded database under `data/`. It prints a ready-to-paste `FLEET_JSON`
+for the dashboard and saves it to `data/fleet.demo.json`. The primary agent
+on :3000 is left alone; start it with `npm run dev`.
+
 ## Configuration
 
 Everything about the clinic lives in `config/clinic.json`: name, timezone,

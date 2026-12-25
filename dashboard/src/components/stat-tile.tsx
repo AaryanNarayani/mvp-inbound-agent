@@ -1,20 +1,37 @@
+import type { Trend } from "@/lib/data";
+import { Sparkline } from "@/components/sparkline";
 import { cn } from "@/lib/utils";
 
-export function StatTile({ label, value, tone = "default", hint }: { label: string; value: number | string; tone?: "default" | "warning" | "destructive" | "success"; hint?: string }) {
+type Tone = "default" | "warning" | "destructive" | "success";
+
+/**
+ * DB-020/024: label, value, delta vs yesterday and a 7-day sparkline.
+ * `upIsGood` decides the delta colour (more bookings good, more emergencies bad).
+ */
+export function StatTile({ label, value, tone = "default", hint, trend, upIsGood = true }: { label: string; value: number | string; tone?: Tone; hint?: string; trend?: Trend; upIsGood?: boolean }) {
+  const d = trend?.delta;
+  const deltaTone =
+    !d || d.direction === "flat" ? "text-muted-foreground" : (d.direction === "up") === upIsGood ? "text-success" : "text-destructive";
   return (
-    <div className="rounded-lg border bg-card p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p
-        className={cn(
-          "mt-1 text-3xl font-semibold tabular-nums",
-          tone === "warning" && "text-warning-foreground dark:text-warning",
-          tone === "destructive" && "text-destructive",
-          tone === "success" && "text-success",
-        )}
-      >
-        {value}
-      </p>
-      {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
+    <div className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+        {trend ? <Sparkline values={trend.series} days={trend.days} label={label} width={88} height={24} /> : null}
+      </div>
+      <div className="flex items-baseline justify-between gap-2">
+        <p
+          className={cn(
+            "text-3xl font-semibold leading-none",
+            tone === "warning" && "text-warning-foreground dark:text-warning",
+            tone === "destructive" && "text-destructive",
+            tone === "success" && "text-success",
+          )}
+        >
+          {value}
+        </p>
+        {hint ? <p className="truncate text-xs tabular-nums text-muted-foreground">{hint}</p> : null}
+      </div>
+      {d ? <p className={cn("text-xs tabular-nums", deltaTone)}>{d.label}</p> : null}
     </div>
   );
 }

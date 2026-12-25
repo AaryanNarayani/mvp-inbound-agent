@@ -6,11 +6,13 @@ export interface Env {
   whatsappAccessToken: string;
   whatsappPhoneNumberId: string;
   whatsappBusinessAccountId: string | undefined;
+  /** Human-readable number for dashboards; fetched from Graph at boot when unset. */
+  whatsappDisplayPhoneNumber: string | undefined;
   whatsappVerifyToken: string;
   metaAppSecret: string;
   graphApiVersion: string;
   anthropicModel: string;
-  llmProvider: "anthropic" | "openai-compatible";
+  llmProvider: "anthropic" | "openai-compatible" | "none";
   llmBaseUrl: string;
   llmApiKey: string;
   llmModel: string;
@@ -32,6 +34,8 @@ export interface Env {
   /** Admin API (root spec §4). Unset token = API disabled. */
   adminApiToken: string | undefined;
   adminCorsOrigins: string[];
+  /** Admin API requests per minute per token (SYS-015). */
+  adminRateLimitPerMin: number;
   agentId: string;
   agentName: string | undefined;
 }
@@ -75,8 +79,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env, opts: { require
     }
   }
   const llmProvider = (source.LLM_PROVIDER || "anthropic") as Env["llmProvider"];
-  if (!["anthropic", "openai-compatible"].includes(llmProvider)) {
-    throw new Error(`LLM_PROVIDER must be anthropic or openai-compatible (got "${llmProvider}")`);
+  if (!["anthropic", "openai-compatible", "none"].includes(llmProvider)) {
+    throw new Error(`LLM_PROVIDER must be anthropic, openai-compatible or none (got "${llmProvider}")`);
   }
   if (llmProvider === "openai-compatible") {
     const missingLlm = ["LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"].filter((k) => !source[k]);
@@ -95,6 +99,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env, opts: { require
     whatsappAccessToken: source.WHATSAPP_ACCESS_TOKEN ?? "",
     whatsappPhoneNumberId: source.WHATSAPP_PHONE_NUMBER_ID ?? "",
     whatsappBusinessAccountId: source.WHATSAPP_BUSINESS_ACCOUNT_ID || undefined,
+    whatsappDisplayPhoneNumber: source.WHATSAPP_DISPLAY_PHONE_NUMBER || undefined,
     whatsappVerifyToken: source.WHATSAPP_VERIFY_TOKEN ?? "",
     metaAppSecret: source.META_APP_SECRET ?? "",
     graphApiVersion: source.GRAPH_API_VERSION || "v27.0",
@@ -120,6 +125,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env, opts: { require
     dryRun: source.DRY_RUN === "1" || source.DRY_RUN === "true",
     adminApiToken: source.ADMIN_API_TOKEN || undefined,
     adminCorsOrigins: (source.ADMIN_CORS_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+    adminRateLimitPerMin: num(source.ADMIN_RATE_LIMIT_PER_MIN, 600),
     agentId: agentIdFrom(source.AGENT_ID, source.WHATSAPP_PHONE_NUMBER_ID),
     agentName: source.AGENT_NAME || undefined,
   };

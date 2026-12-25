@@ -63,12 +63,13 @@ Meta webhook -> server.ts (verify HMAC on raw body, 200 fast) -> pipeline.ingest
 | `src/admin/events.ts` | In-process event bus; the store emits on every change, SSE broadcasts |
 | `src/admin/types.ts` | Wire types mirroring root spec §3 |
 | `src/admin/day.ts` | Clinic-local day bounds and ISO helpers |
-| `src/agent/providers/index.ts` | `createProviderCreateMessage(env)`: picks Anthropic (default) or the OpenAI-compatible adapter from `LLM_PROVIDER` |
+| `src/agent/providers/index.ts` | `createProviderCreateMessage(env, opts)`: picks Anthropic (default), the OpenAI-compatible adapter, or `none` (canned fallback reply, no network; demo/dry-run agents) from `LLM_PROVIDER` |
 | `src/agent/providers/openai-compatible.ts` | Pure request/response mappers (Anthropic beta params <-> chat completions) plus a fetch transport with one 429/5xx retry; used for free tiers (Groq, OpenRouter, NVIDIA NIM, Cloudflare) |
 | `config/clinic.json` | The only place clinic facts live |
 | `scripts/chat.ts` | Terminal REPL against the real model, in-memory store |
 | `scripts/simulate-webhook.ts` | POSTs a signed fake webhook to localhost |
-| `scripts/seed.ts` / `seed.sh` | Fake data for local dev; idempotent, `--reset` |
+| `scripts/seed.ts` / `seed.sh` | Fake data for local dev; idempotent, `--reset`; `--demo` writes the rich screenshot dataset grounded in the clinic profile |
+| `scripts/demo-fleet.sh` | Seeds the primary DB with `--demo` and runs two extra DRY_RUN agents (`LLM_PROVIDER=none`, `config/clinic-south.json`, `config/clinic-lakeside.json`) on :3002/:3003; prints `FLEET_JSON` |
 | `test/*.test.ts` | `node:test`, one file per module, names cite REQ ids |
 
 

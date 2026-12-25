@@ -1,5 +1,7 @@
 // Fake wa_agent implementing root spec §4 for dashboard development and tests.
-// Usage: node test/fake-agent/server.mjs --port 4101 --id riverside-main --name "Riverside Main" [--down] [--token fake-token-1]
+// Usage: node test/fake-agent/server.mjs --port 4101 --id riverside-main --name "Riverside Main" [--down] [--token fake-token-1] [--quiet]
+// Event payloads are flat, exactly like the real agent (message: waId + Message fields;
+// mode: ConversationSummary fields; appointment_request: AppointmentRequest fields).
 import { createServer } from "node:http";
 
 const args = Object.fromEntries(
@@ -11,6 +13,7 @@ const NAME = args.name ?? "Riverside Main";
 const TOKEN = args.token ?? "fake-token-1";
 const DOWN = args.down === "true";
 const QUIET = args.quiet === "true";
+const PHONE = args.phone ?? "+1 555-665-2519";
 
 const now = () => Date.now();
 const iso = (ms) => new Date(ms).toISOString();
@@ -22,9 +25,23 @@ const conversations = new Map();
 const messages = new Map();
 let nextMessageId = 1;
 
-function addConv(c) {
-  conversations.set(c.waId, c);
-  messages.set(c.waId, []);
+function addConv(waId, profileName, extra = {}) {
+  const c = {
+    waId,
+    profileName,
+    mode: "bot",
+    handoffReason: null,
+    handoffAt: null,
+    emergency: false,
+    lastInboundAt: null,
+    lastOutboundAt: null,
+    lastMessagePreview: null,
+    unansweredCount: 0,
+    ...extra,
+  };
+  conversations.set(waId, c);
+  messages.set(waId, []);
+  return c;
 }
 function addMsg(waId, role, text, opts = {}) {
   const m = { id: nextMessageId++, role, kind: opts.kind ?? "text", text, toolCalls: opts.toolCalls, wamid: `wamid.fake.${nextMessageId}`, createdAt: opts.at ?? iso(now()) };
@@ -37,43 +54,107 @@ function addMsg(waId, role, text, opts = {}) {
     c.lastOutboundAt = m.createdAt;
     c.unansweredCount = 0;
   }
-  c.lastMessagePreview = (text ?? "[media]").slice(0, 80);
+  c.lastMessagePreview = (text ?? (m.kind === "tool" ? c.lastMessagePreview : "[media]") ?? "").slice(0, 80);
   return m;
 }
+const tool = (name, input) => ({ kind: "tool", toolCalls: [{ name, input }] });
 
-addConv({ waId: "919876543210", profileName: "Asha Verma", mode: "bot", handoffReason: null, handoffAt: null, emergency: false, lastInboundAt: null, lastOutboundAt: null, lastMessagePreview: null, unansweredCount: 0 });
+// Today, in order of recency (most recent last so previews make sense).
+addConv("919876543210", "Asha Verma");
 addMsg("919876543210", "user", "hi, are you open tomorrow?", { at: minutesAgo(50) });
 addMsg("919876543210", "assistant", "Yes, 09:00 to 13:00 and 16:00 to 20:00. Would you like to request a slot?", { at: minutesAgo(49) });
-addMsg("919876543210", "user", "yes, morning, for a fever. Asha Verma", { at: minutesAgo(48) });
-addMsg("919876543210", "assistant", null, { kind: "tool", toolCalls: [{ name: "create_appointment_request", input: { patientName: "Asha Verma", reason: "fever", preferredWindow: "tomorrow morning" } }], at: minutesAgo(48) });
+addMsg("919876543210", "user", "yes morning pls, fever since yesterday", { at: minutesAgo(48) });
+addMsg("919876543210", "user", "Asha Verma", { at: minutesAgo(48) });
+addMsg("919876543210", "assistant", null, { ...tool("create_appointment_request", { patientName: "Asha Verma", reason: "fever since yesterday", preferredWindow: "tomorrow morning" }), at: minutesAgo(47) });
 addMsg("919876543210", "assistant", "Recorded. The team will confirm the time here shortly.", { at: minutesAgo(47) });
+addMsg("919876543210", "user", "ok thank u 🙏", { at: minutesAgo(46) });
+addMsg("919876543210", "assistant", "You're welcome.", { at: minutesAgo(46) });
 
-addConv({ waId: "919812345678", profileName: "Ravi Iyer", mode: "human", handoffReason: "Billing complaint about last visit", handoffAt: minutesAgo(12), emergency: false, lastInboundAt: null, lastOutboundAt: null, lastMessagePreview: null, unansweredCount: 0 });
+addConv("919812345678", "Ravi Iyer", { mode: "human", handoffReason: "Billing complaint about last visit", handoffAt: minutesAgo(12) });
 addMsg("919812345678", "user", "I was charged twice last week", { at: minutesAgo(13) });
+addMsg("919812345678", "user", "600 + 600 for one consult??", { at: minutesAgo(13) });
+addMsg("919812345678", "assistant", null, { ...tool("request_human_handoff", { reason: "Billing complaint about last visit", urgency: "normal" }), at: minutesAgo(12) });
 addMsg("919812345678", "assistant", "I've passed your billing question to the team; someone will reply here shortly.", { at: minutesAgo(12) });
 addMsg("919812345678", "user", "ok waiting", { at: minutesAgo(5) });
 
-addConv({ waId: "919700011122", profileName: "Mohammed Khan", mode: "human", handoffReason: "EMERGENCY: chest pain and breathlessness", handoffAt: minutesAgo(3), emergency: true, lastInboundAt: null, lastOutboundAt: null, lastMessagePreview: null, unansweredCount: 0 });
+addConv("919700011122", "Mohammed Khan", { mode: "human", handoffReason: "EMERGENCY: chest pain and breathlessness", handoffAt: minutesAgo(3), emergency: true });
 addMsg("919700011122", "user", "my father has chest pain and cant breathe", { at: minutesAgo(3) });
+addMsg("919700011122", "assistant", null, { ...tool("flag_emergency", { summary: "Father with chest pain and breathlessness" }), at: minutesAgo(3) });
 addMsg("919700011122", "assistant", "If this is an emergency please call 112 now or go to the nearest emergency department. I have alerted our team as well.", { at: minutesAgo(3) });
 
-addConv({ waId: "919655544433", profileName: "Sunita Reddy", mode: "bot", handoffReason: null, handoffAt: null, emergency: false, lastInboundAt: null, lastOutboundAt: null, lastMessagePreview: null, unansweredCount: 0 });
+addConv("919655544433", "Sunita Reddy");
 addMsg("919655544433", "user", null, { kind: "unsupported", at: minutesAgo(120) });
 addMsg("919655544433", "assistant", "I can only read text messages here. Could you type your question?", { at: minutesAgo(120) });
 addMsg("919655544433", "user", "do you do home sample collection?", { at: minutesAgo(118) });
 addMsg("919655544433", "assistant", "Yes, within 5 km between 7:00 and 10:00 for an extra ₹150. Want me to request it?", { at: minutesAgo(118) });
+addMsg("919655544433", "user", "yes saturday 8am, thyroid panel", { at: minutesAgo(116) });
+addMsg("919655544433", "assistant", null, { ...tool("create_appointment_request", { patientName: "Sunita Reddy", reason: "home sample collection, thyroid panel", preferredWindow: "Saturday 8:00" }), at: minutesAgo(115) });
+addMsg("919655544433", "assistant", "Recorded. The team will confirm by WhatsApp or phone.", { at: minutesAgo(115) });
 
-addConv({ waId: "919500099988", profileName: null, mode: "bot", handoffReason: null, handoffAt: null, emergency: false, lastInboundAt: null, lastOutboundAt: null, lastMessagePreview: null, unansweredCount: 0 });
+addConv("919500099988", null);
 addMsg("919500099988", "user", "parking?", { at: minutesAgo(300) });
 addMsg("919500099988", "assistant", "Limited two-wheeler parking in the building; car parking at the Metro station paid lot, a 2 minute walk.", { at: minutesAgo(300) });
+
+addConv("919845011223", "Priya Nair", { mode: "human", handoffReason: "Asked for a prescription refill", handoffAt: minutesAgo(34) });
+addMsg("919845011223", "user", "can dr rao send my bp medicine prescription again", { at: minutesAgo(36) });
+addMsg("919845011223", "assistant", null, { ...tool("request_human_handoff", { reason: "Asked for a prescription refill", urgency: "normal" }), at: minutesAgo(34) });
+addMsg("919845011223", "assistant", "I've asked the team about your prescription; someone will reply here shortly.", { at: minutesAgo(34) });
+
+addConv("919911223344", "Arjun Mehta");
+addMsg("919911223344", "user", "is dr shetty available this week for my kid", { at: minutesAgo(80) });
+addMsg("919911223344", "assistant", "Dr. Arjun Shetty sees children on Monday, Wednesday and Friday evenings, 16:00 to 20:00. Which evening suits you?", { at: minutesAgo(79) });
+addMsg("919911223344", "user", "wednesday 6pm. Arjun Mehta, cough for 3 days", { at: minutesAgo(77) });
+addMsg("919911223344", "assistant", null, { ...tool("create_appointment_request", { patientName: "Arjun Mehta (child)", reason: "cough for 3 days", preferredWindow: "Wednesday 18:00" }), at: minutesAgo(76) });
+addMsg("919911223344", "assistant", "Recorded for Wednesday evening. The team will confirm here.", { at: minutesAgo(76) });
+
+addConv("919733445566", "Deepa Krishnan");
+addMsg("919733445566", "user", "what documents for first visit", { at: minutesAgo(9) });
+addMsg("919733445566", "user", "and do you take insurance", { at: minutesAgo(8) });
+addMsg("919733445566", "user", "hello?", { at: minutesAgo(2) });
+
+addConv("919622334455", "Farhan Sheikh");
+addMsg("919622334455", "user", "fees for dermatologist?", { at: minutesAgo(140) });
+addMsg("919622334455", "assistant", "Specialist consultation is ₹900; a follow-up within 7 days is ₹300.", { at: minutesAgo(139) });
+addMsg("919622334455", "user", "ok", { at: minutesAgo(138) });
+
+addConv("919877665544", "Lakshmi Rao");
+addMsg("919877665544", "user", "need blood test, do i fast?", { at: minutesAgo(200) });
+addMsg("919877665544", "assistant", "Yes, fast for 10 to 12 hours (water is fine) and come between 8:00 and 11:00. Shall I record a request?", { at: minutesAgo(199) });
+addMsg("919877665544", "user", "yes tomorrow 8am Lakshmi Rao", { at: minutesAgo(198) });
+addMsg("919877665544", "assistant", null, { ...tool("create_appointment_request", { patientName: "Lakshmi Rao", reason: "fasting blood test", preferredWindow: "tomorrow 08:00" }), at: minutesAgo(197) });
+addMsg("919877665544", "assistant", "Recorded for tomorrow 8:00. The team will confirm shortly.", { at: minutesAgo(197) });
+
+addConv("919988776655", "Vikram Singh", { mode: "human", handoffReason: "Patient asked to speak to a person", handoffAt: minutesAgo(58) });
+addMsg("919988776655", "user", "i want to talk to someone at the desk", { at: minutesAgo(59) });
+addMsg("919988776655", "assistant", null, { ...tool("request_human_handoff", { reason: "Patient asked to speak to a person", urgency: "low" }), at: minutesAgo(58) });
+addMsg("919988776655", "assistant", "Sure, I've let the front desk know; someone will reply here shortly.", { at: minutesAgo(58) });
+
+addConv("919123456780", "Neha Joshi");
+addMsg("919123456780", "user", "physio for back pain, mornings only", { at: minutesAgo(400) });
+addMsg("919123456780", "assistant", "Rahul Menon, our physiotherapist, is in Monday to Friday. Which morning works for you?", { at: minutesAgo(399) });
+addMsg("919123456780", "user", "thursday 10am", { at: minutesAgo(398) });
+addMsg("919123456780", "assistant", null, { ...tool("create_appointment_request", { patientName: "Neha Joshi", reason: "physiotherapy, lower back pain", preferredWindow: "Thursday 10:00" }), at: minutesAgo(397) });
+addMsg("919123456780", "assistant", "Recorded. The team will confirm the time here.", { at: minutesAgo(397) });
+
+addConv("919345678901", "Rohan Das");
+addMsg("919345678901", "user", "cancel my ecg tomorrow", { at: minutesAgo(25) });
+addMsg("919345678901", "assistant", "I can't change bookings myself, but I've noted it; the team will confirm the cancellation here.", { at: minutesAgo(24) });
+
+addConv("919456789012", "Meera Pillai");
+addMsg("919456789012", "user", "did my vaccination slot get confirmed", { at: minutesAgo(1500) });
+addMsg("919456789012", "assistant", "The team confirms slots by phone or here; I've flagged your question for them.", { at: minutesAgo(1499) });
 
 let nextRequestId = 1;
 const requests = [
   { waId: "919876543210", patientName: "Asha Verma", reason: "fever since yesterday", preferredWindow: "tomorrow morning", status: "new", at: minutesAgo(47) },
-  { waId: "919655544433", patientName: "Sunita Reddy", reason: "home sample collection, thyroid panel", preferredWindow: "Saturday 8:00", status: "new", at: minutesAgo(110) },
-  { waId: "919812345678", patientName: "Ravi Iyer", reason: "follow-up with Dr. Rao", preferredWindow: "Friday after 5pm", status: "confirmed", handledBy: "frontdesk", at: minutesAgo(600) },
-  { waId: "919500099988", patientName: "Kiran", reason: "ECG", preferredWindow: "Wednesday", status: "cancelled", handledBy: "frontdesk", at: minutesAgo(1500) },
-  { waId: "919876543210", patientName: "Asha Verma", reason: "vaccination for child", preferredWindow: "Monday 16:00", status: "no_show", handledBy: "frontdesk", at: minutesAgo(3000) },
+  { waId: "919655544433", patientName: "Sunita Reddy", reason: "home sample collection, thyroid panel", preferredWindow: "Saturday 8:00", status: "new", at: minutesAgo(115) },
+  { waId: "919911223344", patientName: "Arjun Mehta (child)", reason: "cough for 3 days", preferredWindow: "Wednesday 18:00", status: "new", at: minutesAgo(76) },
+  { waId: "919877665544", patientName: "Lakshmi Rao", reason: "fasting blood test", preferredWindow: "tomorrow 08:00", status: "confirmed", handledBy: "frontdesk", at: minutesAgo(197), handledAt: minutesAgo(150) },
+  { waId: "919123456780", patientName: "Neha Joshi", reason: "physiotherapy, lower back pain", preferredWindow: "Thursday 10:00", status: "confirmed", handledBy: "frontdesk", at: minutesAgo(397), handledAt: minutesAgo(380) },
+  { waId: "919345678901", patientName: "Rohan Das", reason: "ECG", preferredWindow: "tomorrow 09:30", status: "cancelled", handledBy: "frontdesk", at: minutesAgo(1300), handledAt: minutesAgo(24) },
+  { waId: "919456789012", patientName: "Meera Pillai", reason: "vaccination for child", preferredWindow: "yesterday 16:00", status: "no_show", handledBy: "frontdesk", at: minutesAgo(3000), handledAt: minutesAgo(1200) },
+  { waId: "919812345678", patientName: "Ravi Iyer", reason: "follow-up with Dr. Rao", preferredWindow: "last Friday 17:30", status: "confirmed", handledBy: "frontdesk", at: minutesAgo(4300), handledAt: minutesAgo(4200) },
+  { waId: "919622334455", patientName: "Farhan Sheikh", reason: "dermatology, rash", preferredWindow: "Tuesday 11:00", status: "no_show", handledBy: "frontdesk", at: minutesAgo(5800), handledAt: minutesAgo(4400) },
 ].map((r) => ({
   id: nextRequestId++,
   waId: r.waId,
@@ -84,7 +165,7 @@ const requests = [
   notes: null,
   status: r.status,
   handledBy: r.handledBy ?? null,
-  handledAt: r.handledBy ? r.at : null,
+  handledAt: r.handledAt ?? null,
   createdAt: r.at,
 }));
 
@@ -95,18 +176,20 @@ function emit(type, data) {
   for (const res of clients) res.write(line);
 }
 
-const sampleTexts = ["is dr shetty in today?", "what are the fees for a follow up?", "can i come at 6pm?", "thanks", "do i need to fast for the blood test?"];
+const sampleTexts = ["is dr shetty in today?", "what are the fees for a follow up?", "can i come at 6pm?", "thanks", "do i need to fast for the blood test?", "is there parking", "ok"];
+const sampleReplies = ["Yes, until 13:00 today. Would you like a slot?", "A follow-up within 7 days is ₹300.", "Evenings run 16:00 to 20:00, so 18:00 works. Shall I record it?", "You're welcome.", "Yes, 10 to 12 hours; water is fine.", "Two-wheeler parking in the building; car parking at the Metro paid lot."];
 setInterval(() => {
   if (DOWN) return;
   const botConvs = [...conversations.values()].filter((c) => c.mode === "bot");
   const c = botConvs[Math.floor(Math.random() * botConvs.length)];
-  const m = addMsg(c.waId, "user", sampleTexts[Math.floor(Math.random() * sampleTexts.length)]);
-  emit("message", { waId: c.waId, message: m });
+  const i = Math.floor(Math.random() * sampleTexts.length);
+  const m = addMsg(c.waId, "user", sampleTexts[i]);
+  emit("message", { waId: c.waId, ...m });
   setTimeout(() => {
-    const r = addMsg(c.waId, "assistant", "Let me check that for you. One moment.");
-    emit("message", { waId: c.waId, message: r });
+    const r = addMsg(c.waId, "assistant", sampleReplies[i] ?? sampleReplies[0]);
+    emit("message", { waId: c.waId, ...r });
   }, 2500);
-}, 10_000).unref();
+}, 20_000).unref();
 
 // ---- helpers ----
 function today() {
@@ -122,7 +205,7 @@ function health() {
     agentId: AGENT_ID,
     name: NAME,
     phoneNumberId: "1437863049421121",
-    displayPhoneNumber: "+1 555-665-2519",
+    displayPhoneNumber: PHONE,
     uptimeSec: Math.floor((now() - startedAt) / 1000),
     model: "openai/gpt-oss-120b",
     provider: "openai-compatible (groq)",
@@ -138,8 +221,33 @@ function health() {
     },
   };
 }
+// Deterministic history for past days so sparklines and deltas have something to show.
+function seeded(day, salt) {
+  let h = 2166136261;
+  for (const ch of `${day}:${salt}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return ((h >>> 0) % 1000) / 1000;
+}
+function pastStats(d) {
+  const r = (salt, min, max) => Math.round(min + seeded(d, salt) * (max - min));
+  const conversations = r("c", 7, 16);
+  const confirmed = r("rc", 2, 6);
+  const cancelled = r("rx", 0, 2);
+  const no_show = r("rn", 0, 1);
+  return {
+    day: d,
+    conversations,
+    inboundMessages: conversations * r("im", 3, 5),
+    repliesSent: conversations * r("rs", 2, 4),
+    appointmentRequests: { new: 0, confirmed, cancelled, no_show },
+    handoffs: r("h", 0, 4),
+    emergencies: seeded(d, "e") > 0.8 ? 1 : 0,
+    avgReplyLatencyMs: r("l", 850, 1700),
+    fallbackReplies: seeded(d, "f") > 0.9 ? 1 : 0,
+  };
+}
 function stats(day) {
   const d = day || today();
+  if (d !== today()) return pastStats(d);
   const all = [...messages.values()].flat().filter((m) => m.createdAt.startsWith(d));
   const reqs = requests.filter((r) => r.createdAt.startsWith(d));
   const count = (s) => reqs.filter((r) => r.status === s).length;
@@ -210,7 +318,7 @@ const server = createServer(async (req, res) => {
       r.handledBy = body.by ?? "dashboard";
       r.handledAt = iso(now());
       if (body.note) r.notes = body.note;
-      emit("appointment_request", { request: r });
+      emit("appointment_request", { ...r });
       return json(res, 200, r);
     }
     if ((m = p.match(/^\/api\/conversations\/([^/]+)$/)) && req.method === "GET") {
@@ -230,8 +338,8 @@ const server = createServer(async (req, res) => {
         const last = c.lastInboundAt ? new Date(c.lastInboundAt).getTime() : 0;
         if (now() - last > 24 * 3600_000) return error(res, 409, "outside_window", "More than 24 hours since the patient's last message; a template is required.");
         const msg = addMsg(waId, "assistant", String(body.text ?? ""));
-        emit("message", { waId, message: msg });
-        return json(res, 200, msg);
+        emit("message", { waId, ...msg });
+        return json(res, 201, msg);
       }
     }
     if ((m = p.match(/^\/api\/conversations\/([^/]+)\/mode$/)) && req.method === "POST") {
@@ -244,7 +352,7 @@ const server = createServer(async (req, res) => {
       c.handoffReason = body.mode === "human" ? body.reason ?? `Paused by ${body.by ?? "dashboard"}` : null;
       c.handoffAt = body.mode === "human" ? iso(now()) : null;
       if (body.mode === "bot") c.emergency = false;
-      emit("mode", { conversation: summary(c) });
+      emit("mode", { ...summary(c) });
       return json(res, 200, summary(c));
     }
     if (req.method === "GET" && p === "/api/events") {

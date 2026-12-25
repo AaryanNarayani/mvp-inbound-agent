@@ -26,7 +26,7 @@ export function SidebarNav() {
           href={href}
           aria-current={isActive(pathname, href) ? "page" : undefined}
           className={cn(
-            "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+            "flex h-9 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
             isActive(pathname, href) ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
           )}
         >
@@ -36,6 +36,14 @@ export function SidebarNav() {
       ))}
     </nav>
   );
+}
+
+/** Compact page title for the mobile top bar. */
+export function MobileTitle() {
+  const pathname = usePathname();
+  const item = NAV.find((n) => isActive(pathname, n.href));
+  const label = pathname.startsWith("/agents/") ? "Agent" : (item?.label ?? "Clinic Console");
+  return <p className="truncate text-sm font-semibold">{label}</p>;
 }
 
 export function BottomTabs() {
@@ -48,7 +56,7 @@ export function BottomTabs() {
           href={href}
           aria-current={isActive(pathname, href) ? "page" : undefined}
           className={cn(
-            "flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            "flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             isActive(pathname, href) ? "text-primary" : "text-muted-foreground",
           )}
         >

@@ -1,6 +1,6 @@
 # Specification: Dashboard
 
-Status: v1.0 (2026-12-25), implemented. Requirement ids `DB-xxx`. Integration contract:
+Status: v1.1 (2026-12-25). Requirement ids `DB-xxx`. Integration contract:
 root `spec.md` §3 (types) and §4 (Admin API). Phase C scope only.
 
 ## 1. Users and auth
@@ -31,6 +31,9 @@ agent name, patient name or number, reason, waiting time, and a Resume action.
 conversations today, last inbound time. Unreachable agents are greyed with the
 last known values (SYS-022).
 **DB-023** The page renders within 1 s with any agent down (SYS-023).
+**DB-024** Each stat tile shows a signed delta against yesterday and a 7-day sparkline (one series, muted line, current day in the accent, native per-point tooltip); past days are fetched once per agent and cached server-side. Delta colour follows direction × whether up is good (requests and conversations up = good; handoffs and emergencies up = bad).
+**DB-025** A "Today's activity" feed (right column on desktop, below on mobile) lists the last 15 events across the fleet: messages in and out, handoffs, emergencies, bot resumed, requests created and status changes. It is filled server-side from recent conversations and requests, then updated from the SSE stream; patient text is capped at 60 characters.
+**DB-026** Handoff queue rows show initials, a live waiting time (10 s tick), the reason, an agent chip and an optimistic Resume; emergencies are pinned first with a red accent bar.
 
 ### 3.2 Agent `/agents/[id]`
 **DB-030** Left: conversation list (search by name/number, filter by mode),
@@ -40,12 +43,14 @@ timestamps in the agent's local time.
 **DB-031** Actions: Pause / Resume (POST mode), staff reply box (POST message)
 with the 24-hour-window error surfaced inline.
 **DB-032** Appointment requests tab: table for this agent with status actions.
+**DB-033** The thread groups consecutive bubbles from one sender within 5 minutes, inserts day separators, renders tool calls as inline chips, shows handoff and emergency banners, auto-scrolls to the newest message, sends on Cmd/Ctrl+Enter, and disables the composer with an explanation once WhatsApp's 24-hour window has closed.
 
 ### 3.3 Appointments `/appointments`
 **DB-040** Fleet-wide table: day picker (default today), status filter,
 columns agent, patient, reason, preferred window, created, status, handled by.
 **DB-041** Row actions: Confirm, Cancel, No-show (PATCH). Optimistic update
 with rollback on error. **DB-042** Export CSV of the current filter.
+**DB-043** Day navigation has previous/next arrows and a Today button; a totals strip above the table shows new, confirmed, cancelled and no-show counts for the selection (status filtering is applied after totals); the desktop table is sortable by created with a sticky header; row actions are a primary Confirm for new requests plus a compact menu.
 
 ### 3.4 Settings `/settings`
 **DB-050** Read-only view of the fleet config and per-agent health detail;
@@ -65,9 +70,9 @@ subtle "live updates paused" indicator.
 plus content above. Touch targets at least 44 px. **DB-071** Minimal palette:
 neutral surfaces, one accent for primary actions, semantic colours only for
 mode (`bot` neutral, `human` amber, emergency red) and health. **DB-072** Light
-and dark themes following the system. **DB-073** Empty states say what will
+and dark themes following the system. **DB-075** A theme toggle in the sidebar footer (and mobile top bar) cycles system, light and dark; the choice persists in localStorage. **DB-073** Empty states say what will
 appear and why it is empty. **DB-074** No patient message text in page titles,
-URLs or analytics.
+URLs or analytics. **DB-076** Counts in lists and tables use tabular numerals; stat-tile values use proportional figures. A compact top bar on mobile shows the page title.
 
 ## 6. Non-functional
 

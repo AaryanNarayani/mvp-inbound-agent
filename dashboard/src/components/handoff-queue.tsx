@@ -1,63 +1,63 @@
 "use client";
 
-import { useTransition } from "react";
+import { useOptimistic, useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Inbox } from "lucide-react";
 import { setConversationMode } from "@/lib/actions";
 import type { QueueItem } from "@/lib/data";
 import { patientLabel } from "@/lib/format";
-import { TimeAgo } from "@/components/time";
+import { Waiting } from "@/components/time";
+import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
 import { ModeBadge } from "@/components/mode-badge";
 import { EmptyState } from "@/components/empty-state";
+import { cn } from "@/lib/utils";
 
-function ResumeButton({ item }: { item: QueueItem }) {
-  const [pending, start] = useTransition();
-  return (
-    <Button
-      size="sm"
-      variant="outline"
-      disabled={pending}
-      onClick={() =>
-        start(async () => {
-          const r = await setConversationMode(item.agentId, item.waId, "bot");
-          if (r.ok) toast.success(`Bot resumed for ${patientLabel(item)}`);
-          else toast.error(r.error);
-        })
-      }
-    >
-      {pending ? "Resuming…" : "Resume bot"}
-    </Button>
-  );
-}
-
+/** DB-021: human-mode conversations across the fleet; emergencies pinned first with a red accent bar. */
 export function HandoffQueue({ items }: { items: QueueItem[] }) {
-  if (items.length === 0) {
-    return <EmptyState icon={Inbox} title="No handoffs waiting" hint="Conversations appear here when the agent hands a patient to a person." />;
+  const [rows, remove] = useOptimistic(items, (state: QueueItem[], key: string) => state.filter((i) => `${i.agentId}:${i.waId}` !== key));
+  const [, start] = useTransition();
+
+  const resume = (item: QueueItem) =>
+    start(async () => {
+      remove(`${item.agentId}:${item.waId}`);
+      const r = await setConversationMode(item.agentId, item.waId, "bot");
+      if (r.ok) toast.success(`Bot resumed for ${patientLabel(item)}`);
+      else toast.error(`Could not resume ${patientLabel(item)}: ${r.error}`);
+    });
+
+  if (rows.length === 0) {
+    return <EmptyState icon={Inbox} title="No one is waiting" hint="When the agent hands a patient to a person, they appear here until you resume the bot." />;
   }
   return (
-    <ul className="divide-y rounded-lg border bg-card">
-      {items.map((item) => (
-        <li key={`${item.agentId}:${item.waId}`} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
+    <ul className="divide-y overflow-hidden rounded-lg border bg-card">
+      {rows.map((item) => (
+        <li
+          key={`${item.agentId}:${item.waId}`}
+          className={cn("flex items-center gap-3 p-3 sm:p-4", item.emergency && "border-l-2 border-l-destructive")}
+        >
+          <Avatar name={item.profileName} tone={item.emergency ? "destructive" : "warning"} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <Link
                 href={`/agents/${item.agentId}?wa=${item.waId}`}
-                className="truncate font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                className="truncate rounded-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {patientLabel(item)}
               </Link>
               <ModeBadge mode={item.mode} emergency={item.emergency} />
-              <span className="text-xs text-muted-foreground">{item.agentName}</span>
+              <span className="rounded-sm bg-muted px-1.5 py-px text-[11px] font-medium text-muted-foreground">{item.agentName}</span>
             </div>
-            <p className="mt-1 truncate text-sm text-muted-foreground">{item.handoffReason ?? "Handed to a person"}</p>
+            <p className="mt-0.5 truncate text-sm text-muted-foreground">{(item.handoffReason ?? "Handed to a person").replace(/^EMERGENCY:\s*/i, "")}</p>
           </div>
-          <div className="flex shrink-0 items-center gap-3">
-            <span className="text-xs tabular-nums text-muted-foreground">
-              <TimeAgo iso={item.handoffAt} prefix="waiting " />
+          <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+            <span className={cn("text-xs tabular-nums text-muted-foreground", item.emergency && "font-medium text-destructive")}>
+              waiting <Waiting since={item.handoffAt} />
             </span>
-            <ResumeButton item={item} />
+            <Button size="sm" variant={item.emergency ? "outline" : "outline"} onClick={() => resume(item)}>
+              Resume bot
+            </Button>
           </div>
         </li>
       ))}

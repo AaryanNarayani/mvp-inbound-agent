@@ -3,13 +3,13 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, MessageSquareOff, Search } from "lucide-react";
 import { loadAgentPage } from "@/lib/data";
 import { getAgent } from "@/lib/fleet";
-import { patientLabel } from "@/lib/format";
-import { TimeAgo } from "@/components/time";
+import { formatDisplayPhone } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ModeBadge } from "@/components/mode-badge";
+import { PageHeader } from "@/components/page-header";
+import { ConversationList } from "@/components/conversation-list";
 import { Thread } from "@/components/thread";
 import { AppointmentsTable } from "@/components/appointments-table";
 import { EmptyState } from "@/components/empty-state";
@@ -37,23 +37,32 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
     const s = p.toString();
     return s ? `${base}?${s}` : base;
   };
+  const h = status.health;
+  const phone = h?.displayPhoneNumber ? formatDisplayPhone(h.displayPhoneNumber) : h?.phoneNumberId ?? status.agent.baseUrl;
+  const newCount = requests.filter((r) => r.status === "new").length;
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-semibold">{status.agent.name}</h1>
-          <p className="font-mono text-xs text-muted-foreground">
-            {status.health?.displayPhoneNumber ?? status.health?.phoneNumberId ?? status.agent.baseUrl}
-            {status.reachable ? "" : " · unreachable"}
-          </p>
-        </div>
-        {status.health ? (
-          <p className="text-xs text-muted-foreground">
-            {status.health.model} · {status.health.provider}
-          </p>
-        ) : null}
-      </div>
+      <PageHeader
+        title={status.agent.name}
+        description={
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-mono">{phone}</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className={cn("size-2 rounded-full", status.reachable ? "bg-success" : "bg-destructive")} aria-hidden />
+              {status.reachable ? "Online" : "Unreachable"}
+            </span>
+            {h ? (
+              <>
+                <span aria-hidden className="hidden sm:inline">·</span>
+                <span className="truncate">
+                  {h.model} · {h.provider.replace(/\s*\(.*\)$/, "")}
+                </span>
+              </>
+            ) : null}
+          </span>
+        }
+      />
 
       {errors.length ? (
         <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
@@ -66,11 +75,14 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
       <Tabs defaultValue={sp.tab === "requests" ? "requests" : "chats"}>
         <TabsList>
           <TabsTrigger value="chats">Conversations</TabsTrigger>
-          <TabsTrigger value="requests">Requests ({requests.filter((r) => r.status === "new").length} new)</TabsTrigger>
+          <TabsTrigger value="requests">
+            Requests
+            {newCount ? <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold tabular-nums text-primary-foreground">{newCount}</span> : null}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="chats" className="mt-4">
-          <div className="grid min-h-[60dvh] gap-4 md:grid-cols-[18rem_1fr] md:gap-0 md:overflow-hidden md:rounded-lg md:border md:bg-card">
+          <div className="grid min-h-[62dvh] gap-4 md:grid-cols-[20rem_1fr] md:gap-0 md:overflow-hidden md:rounded-lg md:border md:bg-card">
             <aside className={cn("flex flex-col md:border-r", selected && "hidden md:flex")}>
               <form className="flex flex-col gap-2 p-3 md:border-b" action={base}>
                 <Label htmlFor="q" className="sr-only">
@@ -78,17 +90,18 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
                 </Label>
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                  <Input id="q" name="q" defaultValue={sp.q ?? ""} placeholder="Search name or number" className="pl-8" autoComplete="off" />
+                  <Input id="q" name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Search name or number" className="pl-8" autoComplete="off" />
                 </div>
                 {sp.mode ? <input type="hidden" name="mode" value={sp.mode} /> : null}
-                <div className="flex gap-1 text-xs">
+                <div className="flex gap-1 text-xs" role="group" aria-label="Filter by mode">
                   {(["", "human", "bot"] as const).map((m) => (
                     <Link
                       key={m || "all"}
                       href={qs({ mode: (m || undefined) as Search["mode"], wa: undefined })}
+                      aria-current={(sp.mode ?? "") === m ? "true" : undefined}
                       className={cn(
-                        "rounded-md px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        (sp.mode ?? "") === m ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted",
+                        "rounded-md px-2.5 py-1.5 font-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        (sp.mode ?? "") === m ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                       )}
                     >
                       {m === "" ? "All" : m === "human" ? "With a person" : "Bot"}
@@ -98,44 +111,13 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
               </form>
               {conversations.length === 0 ? (
                 <div className="p-3">
-                  <EmptyState icon={MessageSquareOff} title="No conversations" hint={sp.q || sp.mode ? "Try clearing the search or filter." : "Patients who message this number will appear here."} />
+                  <EmptyState icon={MessageSquareOff} title="No conversations" hint={sp.q || sp.mode ? "Clear the search or filter to see everything." : "Patients who message this number will appear here."} />
                 </div>
               ) : (
-                <ul className="divide-y overflow-y-auto md:max-h-[60dvh]">
-                  {conversations.map((c) => (
-                    <li key={c.waId}>
-                      <Link
-                        href={qs({ wa: c.waId })}
-                        aria-current={selected?.conversation.waId === c.waId ? "true" : undefined}
-                        className={cn(
-                          "flex flex-col gap-1 px-3 py-3 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                          selected?.conversation.waId === c.waId && "bg-accent/60",
-                        )}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-sm font-medium">{patientLabel(c)}</span>
-                          <span className="shrink-0 text-xs text-muted-foreground">
-                            <TimeAgo iso={c.lastInboundAt ?? c.lastOutboundAt} />
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-xs text-muted-foreground">{c.lastMessagePreview ?? "—"}</span>
-                          <span className="flex shrink-0 items-center gap-1">
-                            {c.unansweredCount > 0 ? (
-                              <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground tabular-nums" aria-label={`${c.unansweredCount} unanswered`}>
-                                {c.unansweredCount}
-                              </span>
-                            ) : null}
-                            <ModeBadge mode={c.mode} emergency={c.emergency} className="h-5 px-1.5 text-[10px]" />
-                          </span>
-                        </div>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <ConversationList items={conversations} selectedWaId={selected?.conversation.waId} hrefFor={(waId) => qs({ wa: waId })} />
               )}
             </aside>
-            <section className={cn("flex min-h-[60dvh] flex-col rounded-lg border bg-card md:rounded-none md:border-0", !selected && "hidden md:flex")}>
+            <section className={cn("flex min-h-[62dvh] flex-col rounded-lg border bg-card md:rounded-none md:border-0", !selected && "hidden md:flex")}>
               {selected ? (
                 <>
                   <Link href={qs({ wa: undefined })} className="flex items-center gap-1 px-4 pt-3 text-sm text-muted-foreground md:hidden">
@@ -144,7 +126,10 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
                   <Thread agentId={id} conversation={selected.conversation} messages={selected.messages} />
                 </>
               ) : (
-                <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">Select a conversation to read it.</div>
+                <div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
+                  <p className="text-sm font-medium">Pick a conversation</p>
+                  <p className="text-sm text-muted-foreground">Read the thread, pause the bot, or reply as the clinic.</p>
+                </div>
               )}
             </section>
           </div>

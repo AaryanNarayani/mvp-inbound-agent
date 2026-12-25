@@ -47,14 +47,14 @@ describe("overview loader with a mixed fleet", () => {
     const up = o.agents.find((a) => a.agent.id === "up")!;
     const down = o.agents.find((a) => a.agent.id === "down")!;
     expect(up.reachable).toBe(true);
-    expect(up.health?.counts.handoffsOpen).toBe(2);
-    expect(up.stats?.appointmentRequests.new).toBe(2);
+    expect(up.health?.counts.handoffsOpen).toBe(4);
+    expect(up.stats?.appointmentRequests.new).toBe(3);
     expect(down.reachable).toBe(false);
     expect(down.health).toBeNull();
     expect(down.error).toMatch(/503|down/);
     expect(o.totals.reachable).toBe(1);
-    expect(o.totals.handoffsOpen).toBe(2);
-    expect(o.queue.map((q) => q.agentId)).toEqual(["up", "up"]);
+    expect(o.totals.handoffsOpen).toBe(4);
+    expect(o.queue.map((q) => q.agentId)).toEqual(["up", "up", "up", "up"]);
     expect(o.queue[0].emergency).toBe(true);
   });
 
@@ -62,7 +62,7 @@ describe("overview loader with a mixed fleet", () => {
     const { loadAppointments } = await import("@/lib/data");
     const r = await loadAppointments({});
     expect(r.unreachable).toEqual(["Down Agent"]);
-    expect(r.items.length).toBe(5);
+    expect(r.items.length).toBe(9);
     expect(r.items.every((i) => i.agentId === "up")).toBe(true);
   });
 });

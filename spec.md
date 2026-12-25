@@ -93,7 +93,7 @@ Responses are JSON. Errors use `{ error: { code: string, message: string } }`.
 | PATCH | `/api/appointment-requests/:id` | `AppointmentRequest` | body `{ status, by, note? }`; **SYS-013** allowed transitions only from `new` or `confirmed` |
 | GET | `/api/events` | SSE stream | **SYS-014** events: `message`, `mode`, `appointment_request`, `health`; each `data:` is the wire type above plus `agentId` |
 
-**SYS-015** Rate limit: 60 requests per minute per token; `429` with
+**SYS-015** Rate limit: 600 requests per minute per token by default (agent env `ADMIN_RATE_LIMIT_PER_MIN`; a console re-rendering a fleet view makes ~10 calls per agent); `429` with
 `Retry-After`.
 **SYS-016** CORS: the agent allows the dashboard origin(s) from
 `ADMIN_CORS_ORIGINS` only; the dashboard SHOULD call agents server-side so no
